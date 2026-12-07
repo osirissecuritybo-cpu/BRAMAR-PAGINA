@@ -27297,41 +27297,63 @@ button.lkrp-b:hover{border-color:#1E4E86}
     return {areas:A,extras:ex}; }
   function bs(v){ return 'Bs '+(Math.round((+v||0)*100)/100).toLocaleString('es-BO'); }
 
+  /* nombres completos: «Ch.» es churrasquera e «inox.» es inoxidable */
+  function nombreLargo(n){ return String(n||'').replace(/\bCh\.\s*/gi,'Churrasquera ').replace(/\binox\.?(?=\s|$|\+)/gi,'inoxidable').replace(/\s+/g,' ').trim(); }
+  /* hoja carta (8,5 × 11 pulgadas) a 150 puntos por pulgada */
   function dibujar(){ var D=datos(); if(!D.areas.length) return Promise.reject(new Error('Este edificio todavía no tiene áreas sociales cargadas. Cárguelas en «Configurar áreas y precios».'));
     var lg=''; try{ lg=(DATA.config&&DATA.config.logo)||''; }catch(e){}
+    var vig=(DATA.config&&DATA.config.preciosAreasVigencia)||'enero de 2026';
     return Promise.all([cargarImg(lg||window.__lkLogo||''),(document.fonts&&document.fonts.ready)||Promise.resolve()]).then(function(rr){ var LG=rr[0];
-    var W=1080, P=64, AZ='#0B2440', NG='#111111', GR='#5B6573', LN='#DCE2EA', FD='#F3F6FA';
-    var alto=P+170; D.areas.forEach(function(a){ alto+=112+Math.max(1,a.tramos.length)*56+26; }); alto+=70+D.extras.length*56+70+150+80+P;
-    var c=document.createElement('canvas'); c.width=W; c.height=alto; var x=c.getContext('2d');
-    x.fillStyle='#fff'; x.fillRect(0,0,W,alto);
+    var W=1275, H=1650, P=80, AZ='#0B2440', NG='#111111', GR='#5B6573', LN='#DCE2EA', FD='#F3F6FA';
+    var c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d');
+    x.fillStyle='#fff'; x.fillRect(0,0,W,H);
+    var caja=function(X,Y,w,h,r){ if(x.roundRect){ x.beginPath(); x.roundRect(X,Y,w,h,r); x.fill(); } else x.fillRect(X,Y,w,h); };
+    /* encabezado */
     var y=P;
-    if(LG){ var bw=230, bh=110, k=Math.min(bw/LG.naturalWidth,bh/LG.naturalHeight), lw=LG.naturalWidth*k, lh=LG.naturalHeight*k; x.drawImage(LG,P,y+(bh-lh)/2,lw,lh); }
-    x.textAlign='right'; x.fillStyle=AZ; x.font='700 50px '+FUENTE; x.fillText('ÁREAS SOCIALES',W-P,y+52);
-    x.font='400 28px '+FUENTE; x.fillStyle=GR; x.fillText('Precios de alquiler · '+edificio(),W-P,y+94);
-    y+=130; x.fillStyle=AZ; x.fillRect(P,y,W-2*P,4); y+=40;
-    /* cada área: nombre y garantía en la franja azul; debajo, sus precios por cantidad de personas */
-    D.areas.forEach(function(a){
-      x.fillStyle=AZ; if(x.roundRect){ x.beginPath(); x.roundRect(P,y,W-2*P,64,12); x.fill(); } else x.fillRect(P,y,W-2*P,64);
-      x.fillStyle='#fff'; x.textAlign='left'; x.font='700 31px '+FUENTE; x.fillText(a.nombre,P+26,y+43);
-      if(a.garantia){ x.textAlign='right'; x.font='400 25px '+FUENTE; x.fillText('Garantía '+bs(a.garantia),W-P-26,y+42); }
-      y+=64+48;
-      var T=a.tramos.length?a.tramos:[{label:'Consultar precio',monto:null}];
-      T.forEach(function(t,i){ if(i%2===0){ x.fillStyle=FD; x.fillRect(P,y-38,W-2*P,56); }
-        x.fillStyle=NG; x.textAlign='left'; x.font='400 28px '+FUENTE; x.fillText(t.label,P+26,y);
-        x.textAlign='right'; x.font='700 30px '+FUENTE; x.fillText(t.monto==null?'':bs(t.monto),W-P-26,y); y+=56; });
-      y+=26; });
-    /* servicios extra */
-    if(D.extras.length){ x.fillStyle=AZ; x.textAlign='left'; x.font='700 25px '+FUENTE; x.fillText('ADICIONALES',P,y+20); y+=40; x.fillStyle=LN; x.fillRect(P,y,W-2*P,2); y+=44;
-      D.extras.forEach(function(e,i){ if(i%2===0){ x.fillStyle=FD; x.fillRect(P,y-38,W-2*P,56); } x.fillStyle=NG; x.textAlign='left'; x.font='400 28px '+FUENTE; x.fillText(e[0],P+26,y);
-        x.textAlign='right'; x.font='700 30px '+FUENTE; x.fillText(bs(e[1]),W-P-26,y); y+=56; }); }
-    y+=4; x.fillStyle=GR; x.font='400 23px '+FUENTE; x.textAlign='left'; x.fillText('La garantía se devuelve si el área se entrega limpia y en buen estado.',P,y+20); y+=56;
+    if(LG){ var bw=250, bh=118, k=Math.min(bw/LG.naturalWidth,bh/LG.naturalHeight), lw=LG.naturalWidth*k, lh=LG.naturalHeight*k; x.drawImage(LG,P,y+(bh-lh)/2,lw,lh); }
+    x.textAlign='right'; x.fillStyle=AZ; x.font='700 58px '+FUENTE; x.fillText('ÁREAS SOCIALES',W-P,y+58);
+    x.font='400 30px '+FUENTE; x.fillStyle=GR; x.fillText('Precios de alquiler · '+edificio(),W-P,y+102);
+    y+=140; x.fillStyle=AZ; x.fillRect(P,y,W-2*P,4); y+=36;
+    /* lo de abajo ocupa un alto fijo: adicionales, nota y vigencia */
+    var abajo=(D.extras.length?60+D.extras.length*46:0)+50+124+70;
+    var disp=H-P-abajo-y;
+    /* áreas en dos columnas; si no entran, se achica todo un poco */
+    var cols=D.areas.length>1?2:1, gap=28, cw=(W-2*P-gap*(cols-1))/cols;
+    var altoArea=function(a,e){ return (60+8+Math.max(1,a.tramos.length)*46+(a.garantia?42:0)+26)*e; };
+    var e=1, filas=[];
+    for(var it=0;it<12;it++){ filas=[]; for(var i=0;i<D.areas.length;i+=cols) filas.push(D.areas.slice(i,i+cols));
+      var tot=filas.reduce(function(s,f){ return s+Math.max.apply(null,f.map(function(a){ return altoArea(a,e); })); },0);
+      if(tot<=disp) break; e*=0.92; }
+    filas.forEach(function(f){ var hF=Math.max.apply(null,f.map(function(a){ return altoArea(a,e); }));
+      f.forEach(function(a,k){ var X=P+k*(cw+gap), Y=y, bh=60*e;
+        x.fillStyle=AZ; caja(X,Y,cw,bh,12);
+        /* nombre completo en la franja: si no entra, la letra se achica */
+        var nom=nombreLargo(a.nombre), fs=29*e; x.textAlign='left';
+        do { x.font='700 '+Math.round(fs)+'px '+FUENTE; if(x.measureText(nom).width<=cw-40*e) break; fs-=1; } while(fs>18*e);
+        x.fillStyle='#fff'; x.fillText(nom,X+22*e,Y+bh*0.64);
+        var yy=Y+bh+8*e;
+        var T=a.tramos.length?a.tramos:[{label:'Consultar precio',monto:null}];
+        T.forEach(function(t,i){ if(i%2===0){ x.fillStyle=FD; x.fillRect(X,yy,cw,46*e); }
+          x.fillStyle=NG; x.textAlign='left'; x.font='400 '+Math.round(26*e)+'px '+FUENTE; x.fillText(t.label,X+22*e,yy+31*e);
+          x.textAlign='right'; x.font='700 '+Math.round(28*e)+'px '+FUENTE; x.fillText(t.monto==null?'':bs(t.monto),X+cw-22*e,yy+31*e); yy+=46*e; });
+        if(a.garantia){ x.fillStyle=GR; x.textAlign='left'; x.font='400 '+Math.round(23*e)+'px '+FUENTE; x.fillText('Garantía reembolsable',X+22*e,yy+30*e);
+          x.textAlign='right'; x.font='600 '+Math.round(24*e)+'px '+FUENTE; x.fillText(bs(a.garantia),X+cw-22*e,yy+30*e); } });
+      y+=hF; });
+    /* adicionales */
+    y=Math.max(y,H-P-abajo)+6;
+    if(D.extras.length){ x.fillStyle=AZ; x.textAlign='left'; x.font='700 24px '+FUENTE; x.fillText('ADICIONALES',P,y+22); y+=38; x.fillStyle=LN; x.fillRect(P,y,W-2*P,2); y+=8;
+      var ew=(W-2*P-gap)/2;
+      D.extras.forEach(function(ex,i){ var X=P+(i%2)*(ew+gap); if(i%2===0&&i>0) y+=46; x.fillStyle=FD; x.fillRect(X,y,ew,40);
+        x.fillStyle=NG; x.textAlign='left'; x.font='400 25px '+FUENTE; x.fillText(nombreLargo(ex[0]),X+18,y+28); x.textAlign='right'; x.font='700 26px '+FUENTE; x.fillText(bs(ex[1]),X+ew-18,y+28); });
+      y+=46+14; }
+    x.fillStyle=GR; x.font='400 23px '+FUENTE; x.textAlign='left'; x.fillText('La garantía se devuelve si el área se entrega limpia y en buen estado.',P,y+24); y+=50;
     /* nota final destacada */
-    x.fillStyle=AZ; var nh=130; if(x.roundRect){ x.beginPath(); x.roundRect(P,y,W-2*P,nh,18); x.fill(); } else x.fillRect(P,y,W-2*P,nh);
-    x.fillStyle='#fff'; x.font='700 30px '+FUENTE; x.textAlign='left'; x.fillText('Tomar en cuenta',P+34,y+52);
-    x.font='400 27px '+FUENTE; x.fillText('Para el goce de las áreas sociales, su departamento debe estar al día.',P+34,y+94);
-    y+=nh+48;
-    var d=new Date(); x.fillStyle=GR; x.font='400 21px '+FUENTE; x.textAlign='center'; x.fillText('Reservas con la administración · Actualizado al '+d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear(),W/2,y);
-    var h=Math.min(alto,Math.ceil(y+P*0.8)); var c2=document.createElement('canvas'); c2.width=W; c2.height=h; c2.getContext('2d').drawImage(c,0,0); return c2; }); }
+    x.fillStyle=AZ; caja(P,y,W-2*P,112,18);
+    x.fillStyle='#fff'; x.font='700 31px '+FUENTE; x.textAlign='left'; x.fillText('Tomar en cuenta',P+34,y+46);
+    x.font='400 28px '+FUENTE; x.fillText('Para el goce de las áreas sociales, su departamento debe estar al día.',P+34,y+88);
+    y+=112+52;
+    x.fillStyle=GR; x.font='400 23px '+FUENTE; x.textAlign='center'; x.fillText('Precios vigentes desde '+vig+' · Reservas con la administración',W/2,y);
+    return c; }); }
 
   function nombre(){ return ('Precios areas sociales '+edificio()).replace(/[\\/:*?"<>|]/g,'')+'.png'; }
   function descargar(){ dibujar().then(function(c){ c.toBlob(function(b){ if(!b) return toast('No se pudo crear la imagen','error');
@@ -27362,7 +27384,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261207192154'; window.LUKA_BUILD=B;
+(function(){ var B='20261207192722'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
