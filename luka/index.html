@@ -27275,8 +27275,94 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 
 <script>
+/* ============================================================================
+   GESTIÓN LUKA · Precios de áreas sociales en imagen (PNG) para enviar a los
+   propietarios. Usa los nombres y precios configurados en el edificio, el logo
+   del edificio, y termina con la nota: el depto debe estar al día.
+   ============================================================================ */
+(function(){
+  if(window.__lkAsImg) return; window.__lkAsImg=1;
+  function $(id){ return document.getElementById(id); }
+  function toast(m,t){ try{ showToast(m,t||'info'); }catch(e){} }
+  var MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function edificio(){ try{ return (typeof buildingName==='function'?buildingName():'')||DATA.config.nombreEdificio||'Edificio'; }catch(e){ return 'Edificio'; } }
+  function cargarImg(src){ return new Promise(function(res){ if(!src) return res(null); var im=new Image(); im.onload=function(){ res(im); }; im.onerror=function(){ res(null); }; im.src=src; }); }
+  var FUENTE='"Roboto","Inter","Segoe UI",Arial,sans-serif';
+  /* áreas del edificio (nombre, garantía y precios por cantidad de personas) y servicios extra */
+  function datos(){ var A=[];
+    try{ if(window.__lukaMigrateAreas) window.__lukaMigrateAreas(); }catch(e){}
+    try{ (DATA.config.areasLuka||[]).forEach(function(a){ if(!a) return; A.push({nombre:a.nombre||'Área',garantia:+a.garantia||0,tramos:(a.tramos||[]).filter(function(t){ return t&&t.monto!=null&&t.monto!==''; }).map(function(t){ return {label:t.label||'General',monto:+t.monto||0}; })}); }); }catch(e){}
+    var S=(DATA.config&&DATA.config.servicios)||{}, ex=[];
+    [['silla','Silla (unidad)',2],['mesa','Mesa (unidad)',3],['mesaNueva','Mesa nueva de 6 a 8 personas',10]].forEach(function(x){ var it=S[x[0]]; if(it&&it.enabled===false) return; var v=it&&it.precio!=null&&isFinite(+it.precio)?+it.precio:x[2]; ex.push([(it&&it.label)||x[1],v]); });
+    return {areas:A,extras:ex}; }
+  function bs(v){ return 'Bs '+(Math.round((+v||0)*100)/100).toLocaleString('es-BO'); }
+
+  function dibujar(){ var D=datos(); if(!D.areas.length) return Promise.reject(new Error('Este edificio todavía no tiene áreas sociales cargadas. Cárguelas en «Configurar áreas y precios».'));
+    var lg=''; try{ lg=(DATA.config&&DATA.config.logo)||''; }catch(e){}
+    return Promise.all([cargarImg(lg||window.__lkLogo||''),(document.fonts&&document.fonts.ready)||Promise.resolve()]).then(function(rr){ var LG=rr[0];
+    var W=1080, P=64, AZ='#0B2440', NG='#111111', GR='#5B6573', LN='#DCE2EA', FD='#F3F6FA';
+    var alto=P+170; D.areas.forEach(function(a){ alto+=112+Math.max(1,a.tramos.length)*56+26; }); alto+=70+D.extras.length*56+70+150+80+P;
+    var c=document.createElement('canvas'); c.width=W; c.height=alto; var x=c.getContext('2d');
+    x.fillStyle='#fff'; x.fillRect(0,0,W,alto);
+    var y=P;
+    if(LG){ var bw=230, bh=110, k=Math.min(bw/LG.naturalWidth,bh/LG.naturalHeight), lw=LG.naturalWidth*k, lh=LG.naturalHeight*k; x.drawImage(LG,P,y+(bh-lh)/2,lw,lh); }
+    x.textAlign='right'; x.fillStyle=AZ; x.font='700 50px '+FUENTE; x.fillText('ÁREAS SOCIALES',W-P,y+52);
+    x.font='400 28px '+FUENTE; x.fillStyle=GR; x.fillText('Precios de alquiler · '+edificio(),W-P,y+94);
+    y+=130; x.fillStyle=AZ; x.fillRect(P,y,W-2*P,4); y+=40;
+    /* cada área: nombre y garantía en la franja azul; debajo, sus precios por cantidad de personas */
+    D.areas.forEach(function(a){
+      x.fillStyle=AZ; if(x.roundRect){ x.beginPath(); x.roundRect(P,y,W-2*P,64,12); x.fill(); } else x.fillRect(P,y,W-2*P,64);
+      x.fillStyle='#fff'; x.textAlign='left'; x.font='700 31px '+FUENTE; x.fillText(a.nombre,P+26,y+43);
+      if(a.garantia){ x.textAlign='right'; x.font='400 25px '+FUENTE; x.fillText('Garantía '+bs(a.garantia),W-P-26,y+42); }
+      y+=64+48;
+      var T=a.tramos.length?a.tramos:[{label:'Consultar precio',monto:null}];
+      T.forEach(function(t,i){ if(i%2===0){ x.fillStyle=FD; x.fillRect(P,y-38,W-2*P,56); }
+        x.fillStyle=NG; x.textAlign='left'; x.font='400 28px '+FUENTE; x.fillText(t.label,P+26,y);
+        x.textAlign='right'; x.font='700 30px '+FUENTE; x.fillText(t.monto==null?'':bs(t.monto),W-P-26,y); y+=56; });
+      y+=26; });
+    /* servicios extra */
+    if(D.extras.length){ x.fillStyle=AZ; x.textAlign='left'; x.font='700 25px '+FUENTE; x.fillText('ADICIONALES',P,y+20); y+=40; x.fillStyle=LN; x.fillRect(P,y,W-2*P,2); y+=44;
+      D.extras.forEach(function(e,i){ if(i%2===0){ x.fillStyle=FD; x.fillRect(P,y-38,W-2*P,56); } x.fillStyle=NG; x.textAlign='left'; x.font='400 28px '+FUENTE; x.fillText(e[0],P+26,y);
+        x.textAlign='right'; x.font='700 30px '+FUENTE; x.fillText(bs(e[1]),W-P-26,y); y+=56; }); }
+    y+=4; x.fillStyle=GR; x.font='400 23px '+FUENTE; x.textAlign='left'; x.fillText('La garantía se devuelve si el área se entrega limpia y en buen estado.',P,y+20); y+=56;
+    /* nota final destacada */
+    x.fillStyle=AZ; var nh=130; if(x.roundRect){ x.beginPath(); x.roundRect(P,y,W-2*P,nh,18); x.fill(); } else x.fillRect(P,y,W-2*P,nh);
+    x.fillStyle='#fff'; x.font='700 30px '+FUENTE; x.textAlign='left'; x.fillText('Tomar en cuenta',P+34,y+52);
+    x.font='400 27px '+FUENTE; x.fillText('Para el goce de las áreas sociales, su departamento debe estar al día.',P+34,y+94);
+    y+=nh+48;
+    var d=new Date(); x.fillStyle=GR; x.font='400 21px '+FUENTE; x.textAlign='center'; x.fillText('Reservas con la administración · Actualizado al '+d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear(),W/2,y);
+    var h=Math.min(alto,Math.ceil(y+P*0.8)); var c2=document.createElement('canvas'); c2.width=W; c2.height=h; c2.getContext('2d').drawImage(c,0,0); return c2; }); }
+
+  function nombre(){ return ('Precios areas sociales '+edificio()).replace(/[\\/:*?"<>|]/g,'')+'.png'; }
+  function descargar(){ dibujar().then(function(c){ c.toBlob(function(b){ if(!b) return toast('No se pudo crear la imagen','error');
+      var u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download=nombre(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },4000); toast('Imagen descargada','success'); },'image/png'); })
+    .catch(function(e){ toast(e.message,'error'); }); }
+  function compartir(){ dibujar().then(function(c){ c.toBlob(function(b){ var f=new File([b],nombre(),{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f],title:'Precios de áreas sociales',text:'Precios de las áreas sociales · '+edificio()}).catch(function(){});
+      else descargar(); },'image/png'); }).catch(function(e){ toast(e.message,'error'); }); }
+  window.lukaPreciosImagen={descargar:descargar,compartir:compartir};
+
+  /* botón junto a «Configurar áreas y precios» (y en la ventana de precios antigua, si aparece) */
+  var ICO='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+  function botones(){ var tabs=document.querySelector('#areas-sociales-container .lkr-tabs');
+    if(tabs&&!tabs.querySelector('#lkr-img')){ var b=document.createElement('button'); b.type='button'; b.className='lkr-tab'; b.id='lkr-img'; b.title='Imagen con los precios para enviar a los propietarios'; b.innerHTML=ICO+' Precios en imagen';
+      b.onclick=function(e){ e.stopPropagation(); if(navigator.share&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) compartir(); else descargar(); }; tabs.appendChild(b); }
+    /* en Descargas (barra superior), visible en la vista de áreas sociales */
+    var ref=$('btn-lista-estado-cuenta-pdf')||document.querySelector('.btn-descarga-top');
+    if(ref&&ref.parentNode&&!$('btn-precios-img')){ var d=document.createElement('button'); d.className='btn-descarga-top'; d.id='btn-precios-img'; d.type='button';
+      d.innerHTML='<span class="dl-icon">'+ICO+'</span><span class="dl-text">Precios de áreas sociales<span class="dl-hint">Imagen para enviar a los propietarios</span></span>';
+      d.onclick=function(){ try{ var p=document.querySelector('.lk-pop.open'); if(p) p.classList.remove('open'); }catch(e){} if(navigator.share&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) compartir(); else descargar(); };
+      ref.parentNode.appendChild(d); }
+    var bd=$('btn-precios-img'); if(bd){ var av=$('view-areas-sociales'); bd.style.display=(av&&av.style.display!=='none')?'':'none'; }
+    var m=$('as-precios-modal-content'); if(m&&!$('as-img-acts')){ var w=document.createElement('div'); w.id='as-img-acts'; w.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:14px';
+      w.innerHTML='<button type="button" class="btn primary" id="as-img-dl">'+ICO+' Descargar imagen</button>'; m.appendChild(w); $('as-img-dl').onclick=descargar; } }
+  setInterval(botones,1000); botones();
+})();
+</script>
+
+<script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261121133452'; window.LUKA_BUILD=B;
+(function(){ var B='20261207192154'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
