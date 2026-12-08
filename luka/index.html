@@ -28241,6 +28241,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
       var E=b.cats.egreso||(b.cats.egreso=[]); if(!E.some(function(c){ return c.n==='Electricidad e iluminación'; })){ var ix=E.map(function(c){ return c.n; }).indexOf('Mantenimiento'); E.splice(ix<0?E.length:ix+1,0,{n:'Electricidad e iluminación',subs:['Focos y luminarias','Instalaciones eléctricas','Materiales eléctricos','Mantenimiento eléctrico']}); }
       var io=E.filter(function(c){ return c.n==='Instalaciones y obras'; })[0]; if(io&&!(b.movs||[]).some(function(m){ return m.cat==='Instalaciones y obras'&&m.sub==='Instalaciones eléctricas'; })) io.subs=io.subs.filter(function(x){ return x!=='Instalaciones eléctricas'; });
       b.catsVer=2; }
+    if(!b.migElec&&b.movs.length){ /* pedido del usuario: lo de focos, iluminación e instalaciones eléctricas va a su categoría (también lo ya clasificado) */
+      var rxF=/foco|luminaria|reflector|panel led|panel \d+x\d+|\bled\b|\d+\s?w\b|lampara|iluminacion|choclito|bombilla/, rxI=/electricista|electric[oa]s?\b|cable|breaker|tablero|tomacorriente|interruptor|enchufe|cableado/, nE=0;
+      b.movs.forEach(function(m){ if(m.tipo!=='egreso'||m.anulado||m.cat==='Electricidad e iluminación') return; var t=norm([m.desc,m.glosa,m.concepto].join(' ')), sub=rxF.test(t)?'Focos y luminarias':rxI.test(t)?'Instalaciones eléctricas':(m.cat==='Instalaciones y obras'&&m.sub==='Instalaciones eléctricas'?'Instalaciones eléctricas':'');
+        if(!sub) return; if(m.estado!=='clasificado'){ m.sug=null; return; } var antes=(m.cat||'sin categoría')+(m.sub?' / '+m.sub:''); m.cat='Electricidad e iluminación'; m.sub=sub; if(!m.centro||m.centro==='Refacciones'||m.centro==='Mantenimiento general') m.centro='Iluminación';
+        B.histo(m,'Reclasificado a Electricidad e iluminación / '+sub+' (antes: '+antes+')'); nE++; });
+      b.reglas.forEach(function(rr){ if(rr.origen!=='base'&&rr.set&&rr.set.cat==='Instalaciones y obras'&&rr.set.sub==='Instalaciones eléctricas'){ rr.set.cat='Electricidad e iluminación'; } });
+      var io2=(b.cats.egreso||[]).filter(function(c){ return c.n==='Instalaciones y obras'; })[0]; if(io2&&!b.movs.some(function(m){ return m.cat==='Instalaciones y obras'&&m.sub==='Instalaciones eléctricas'; })) io2.subs=io2.subs.filter(function(x){ return x!=='Instalaciones eléctricas'; });
+      b.migElec=1; if(nE){ b.log.unshift({f:new Date().toISOString(),u:quien(),t:'Reclasificó '+nE+' movimientos de focos e instalaciones eléctricas a Electricidad e iluminación'}); B._avisoMig=nE; } }
     if(!Array.isArray(b.centros)) b.centros=CENTROS_BASE.slice();
     if(!Array.isArray(b.proyectos)) b.proyectos=[];
     if(!Array.isArray(b.reglas)) b.reglas=[];
@@ -28734,7 +28742,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.filtrar=filtrar;
 
   /* ---------------- armazón ---------------- */
-  function vista(){ var v=$('view-banco'), ref=$('view-inventario')||$('view-cajachica'); if(v&&ref&&v.parentNode!==ref.parentNode) ref.parentNode.appendChild(v); if(!B.D()) return; try{ var n=autoCruce(B.D().movs.filter(function(m){ return m.estado!=='clasificado'; }),true); if(n){ B.guardar(resumenCruce()); } }catch(e){ try{ console.error('[LUKA banco]',e); }catch(_){} } pintar(); }
+  function vista(){ var v=$('view-banco'), ref=$('view-inventario')||$('view-cajachica'); if(v&&ref&&v.parentNode!==ref.parentNode) ref.parentNode.appendChild(v); if(!B.D()) return; if(B._avisoMig){ var nm=B._avisoMig; B._avisoMig=0; B.guardar(nm+(nm===1?' movimiento de focos o electricidad pasó':' movimientos de focos o electricidad pasaron')+' a «Electricidad e iluminación»'); } try{ var n=autoCruce(B.D().movs.filter(function(m){ return m.estado!=='clasificado'; }),true); if(n){ B.guardar(resumenCruce()); } }catch(e){ try{ console.error('[LUKA banco]',e); }catch(_){} } pintar(); }
   window.lukaBancoVista=vista;
   function pintar(){ var r=$('lba-b'); if(!r||!B.D()) return; var b=B.D(), np=b.movs.filter(function(m){ return !m.anulado&&m.estado!=='clasificado'; }).length;
     r.innerHTML='<div class="lba-top"><div><h2>Banco y auditoría</h2><p>'+esc(B.edificio())+' · '+b.movs.filter(function(m){ return !m.anulado; }).length+' movimientos en '+b.extractos.length+(b.extractos.length===1?' extracto':' extractos')+'</p></div></div>'+
@@ -29447,7 +29455,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208162802'; window.LUKA_BUILD=B;
+(function(){ var B='20261208163015'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
