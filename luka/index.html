@@ -7669,9 +7669,9 @@ function renderPizarra() {
   document.getElementById('pizarra-container').innerHTML = buildPizarraHTML();
 }
 
-const VIEW_TITLES = { lista: 'Departamentos', pizarra: 'Pizarra estilo planilla', diario: 'Reporte diario (caja)', plan: 'Plan de pagos por departamento', panel: 'Panel financiero · Detalle de gastos', tarjetas: 'Tarjetas de acceso', 'areas-sociales': 'Reservar área social', 'cajachica': 'Caja chica', 'bramar': 'Cobros a edificios · Bramar Group', 'publicaciones': 'Publicaciones · Inmuebles y mercado de residentes', 'cronograma': 'Cronograma · Pendientes y tareas' };
+const VIEW_TITLES = { lista: 'Departamentos', pizarra: 'Pizarra estilo planilla', diario: 'Reporte diario (caja)', plan: 'Plan de pagos por departamento', panel: 'Panel financiero · Detalle de gastos', tarjetas: 'Tarjetas de acceso', 'areas-sociales': 'Reservar área social', 'cajachica': 'Caja chica', 'bramar': 'Cobros a edificios · Bramar Group', 'publicaciones': 'Publicaciones · Inmuebles y mercado de residentes', 'cronograma': 'Cronograma · Pendientes y tareas', 'inventario': 'Inventario · Depósitos, cajas y artículos' };
 function switchView(view) {
-  ['lista', 'pizarra', 'diario', 'plan', 'panel', 'tarjetas', 'areas-sociales', 'cajachica', 'bramar', 'publicaciones', 'cronograma'].forEach(v => {
+  ['lista', 'pizarra', 'diario', 'plan', 'panel', 'tarjetas', 'areas-sociales', 'cajachica', 'bramar', 'publicaciones', 'cronograma', 'inventario'].forEach(v => {
     const el = document.getElementById('view-' + v); if (el) el.style.display = v === view ? '' : 'none';
   });
   document.querySelectorAll('.nav-item').forEach(t => t.classList.toggle('active', t.dataset.view === view));
@@ -7701,6 +7701,7 @@ function switchView(view) {
   if (view === 'bramar' && window.lukaBramarVista) window.lukaBramarVista();
   if (view === 'publicaciones' && window.lukaPubliVista) window.lukaPubliVista();
   if (view === 'cronograma' && window.lukaCronoVista) window.lukaCronoVista();
+  if (view === 'inventario' && window.lukaInvVista) window.lukaInvVista();
 }
 document.querySelectorAll('.nav-item').forEach(tab => {
   tab.addEventListener('click', () => { switchView(tab.dataset.view); closeSidebar(); });
@@ -27386,9 +27387,447 @@ button.lkrp-b:hover{border-color:#1E4E86}
 })();
 </script>
 
+<style>
+/* ============ Módulo 59 · Inventario: lugares, cajas o bloques y artículos ============ */
+#lkv{max-width:1100px;margin:0 auto;color:#0B2440}
+#lkv .lkv-card{background:#fff;border:1px solid #E3EAF2;border-radius:16px;padding:20px 22px 26px}
+#lkv .lkv-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#lkv .lkv-top h2{margin:0;font-size:22px;font-weight:600}
+#lkv .lkv-top p{margin:4px 0 0;font-size:13.5px;color:#5B6B7F}
+#lkv .lkv-acts{display:flex;gap:8px;flex-wrap:wrap}
+#lkv .lkv-num{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 16px}
+#lkv .lkv-num div{border:1px solid #E3EAF2;border-radius:12px;padding:12px 14px}
+#lkv .lkv-num b{display:block;font-size:24px;font-weight:600;line-height:1.1}
+#lkv .lkv-num span{font-size:12.5px;color:#5B6B7F}
+#lkv .lkv-num .alerta b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+#lkv .lkv-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+#lkv .lkv-bar input,#lkv .lkv-bar select{min-height:42px;border:1px solid #D9E2EC;border-radius:10px;padding:0 10px;font:inherit;font-size:14px;background:#fff;color:#0B2440}
+#lkv .lkv-bar input{flex:1 1 220px;min-width:160px}
+#lkv .lkv-form,#lkv .lkv-pdf{border:1px solid #0B2440;border-radius:14px;padding:16px;margin:0 0 16px}
+#lkv .lkv-pdf{border-color:#E3EAF2;background:#F9FBFD}
+#lkv .lkv-form h3,#lkv .lkv-pdf h3{margin:0 0 12px;font-size:16px}
+#lkv .lkv-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}
+#lkv .lkv-g .full{grid-column:1/-1}
+#lkv .lkv-g .dos{grid-column:span 2}
+#lkv .lkv-g label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:#5B6B7F}
+#lkv .lkv-g input,#lkv .lkv-g select,#lkv .lkv-g textarea{min-height:44px;border:1px solid #D9E2EC;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;font-weight:400;color:#0B2440;background:#fff;box-sizing:border-box;width:100%}
+#lkv .lkv-g textarea{min-height:70px;resize:vertical}
+#lkv .lkv-cant{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px 12px;align-items:end;grid-column:1/-1;border:1px solid #E3EAF2;border-radius:12px;padding:12px}
+#lkv .lkv-cant .tot{font-size:13px;color:#5B6B7F;padding-bottom:12px;white-space:nowrap}
+#lkv .lkv-cant .tot b{font-size:18px;color:#0B2440}
+#lkv .lkv-pie{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#lkv .lkv-msg{color:#B42318;font-size:13px;margin:8px 0 0;min-height:1em}
+#lkv .lkv-hist{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#F6F8FB;font-size:12.5px;color:#5B6B7F;max-height:140px;overflow:auto}
+#lkv .lkv-hist div{padding:2px 0}
+#lkv .lkv-chk{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:14px}
+#lkv .lkv-chk label{display:inline-flex;align-items:center;gap:7px;min-height:40px;cursor:pointer}
+#lkv .lkv-chk input{width:18px;height:18px;accent-color:#0B2440}
+#lkv .lkv-lugar{border:1px solid #E3EAF2;border-radius:14px;margin:0 0 14px;overflow:hidden}
+#lkv .lkv-lh{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#0B2440;color:#fff;flex-wrap:wrap}
+#lkv .lkv-lh .t{flex:1 1 220px;min-width:0}
+#lkv .lkv-lh b{font-size:16px;font-weight:600;display:block}
+#lkv .lkv-lh span{font-size:12.5px;opacity:.8}
+#lkv .lkv-lh button{border:1px solid rgba(255,255,255,.45);background:none;color:#fff;font:inherit;font-size:13px;min-height:36px;padding:0 10px;border-radius:9px;cursor:pointer}
+#lkv .lkv-lh button:hover{background:rgba(255,255,255,.12)}
+#lkv .lkv-caja{border-top:1px solid #E3EAF2}
+#lkv .lkv-ch{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#F6F8FB;flex-wrap:wrap}
+#lkv .lkv-ch .tg{border:0;background:none;padding:0;width:32px;height:32px;display:grid;place-items:center;color:#0B2440;cursor:pointer;border-radius:8px}
+#lkv .lkv-ch .tg svg{width:18px;height:18px;transition:transform .15s}
+#lkv .lkv-caja.cerrada .tg svg{transform:rotate(-90deg)}
+#lkv .lkv-caja.cerrada .lkv-items{display:none}
+#lkv .lkv-ch .t{flex:1 1 200px;min-width:0;cursor:pointer}
+#lkv .lkv-ch b{font-size:14.5px;font-weight:600;display:block}
+#lkv .lkv-ch span{font-size:12.5px;color:#5B6B7F}
+#lkv .lkv-op{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+#lkv .lkv-op button{border:0;background:none;font:inherit;font-size:13px;color:#0B2440;cursor:pointer;min-height:36px;padding:0 8px;border-radius:8px}
+#lkv .lkv-op button:hover{background:#E9EEF4}
+#lkv .lkv-op .del{color:#B42318}
+#lkv .lkv-it{display:grid;grid-template-columns:minmax(0,1fr) 78px 78px 78px 64px auto;gap:8px;align-items:center;padding:10px 14px 10px 56px;border-top:1px solid #EEF2F7}
+#lkv .lkv-it.cab{padding-top:8px;padding-bottom:6px;font-size:11.5px;font-weight:600;color:#5B6B7F;letter-spacing:.02em;text-transform:uppercase}
+#lkv .lkv-it.cab span{text-align:center}
+#lkv .lkv-it.cab span:first-child{text-align:left}
+#lkv .lkv-it .n b{display:block;font-size:14.5px;font-weight:600}
+#lkv .lkv-it .n small{display:block;font-size:12.5px;color:#5B6B7F;margin-top:2px;white-space:pre-line}
+#lkv .lkv-it .q{text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+#lkv .lkv-it .q.cero{color:#B8C2CE}
+#lkv .lkv-it .q.mal{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#lkv .lkv-it .q.tot{font-weight:600}
+#lkv .lkv-it .q i{display:none;font-style:normal;font-size:11px;color:#5B6B7F}
+#lkv .lkv-vacio{padding:12px 14px 14px 56px;font-size:13px;color:#5B6B7F;border-top:1px solid #EEF2F7}
+#lkv .lkv-empty{padding:36px 16px;text-align:center;color:#5B6B7F;font-size:14px;border:1px solid #E3EAF2;border-radius:14px}
+#lkv .lkv-empty b{display:block;color:#0B2440;font-size:16px;margin-bottom:6px}
+#lkv .lkv-empty .btn{margin-top:14px}
+@media (max-width:760px){
+  #lkv .lkv-card{padding:14px 14px 24px}
+  #lkv .lkv-num{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #lkv .lkv-g{grid-template-columns:1fr 1fr}
+  #lkv .lkv-g .dos{grid-column:1/-1}
+  #lkv .lkv-cant{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #lkv .lkv-cant .tot{grid-column:1/-1;padding:0}
+  #lkv .lkv-it{grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 14px}
+  #lkv .lkv-it.cab{display:none}
+  #lkv .lkv-it .n{grid-column:1/-1}
+  #lkv .lkv-it .q{border:1px solid #EEF2F7;border-radius:8px;padding:4px 0}
+  #lkv .lkv-it .q i{display:block}
+  #lkv .lkv-it .lkv-op{grid-column:1/-1;justify-content:flex-end}
+  #lkv .lkv-op button,#lkv .lkv-lh button{min-height:44px}
+  #lkv .lkv-vacio{padding-left:14px}
+  #lkv .lkv-lh button{flex:1 1 calc(50% - 6px)}
+  #lkv .lkv-ch .lkv-op{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #lkv .lkv-ch .lkv-op button{padding:0 4px}
+  #lkv .lkv-acts .btn,#lkv .lkv-pie .btn{flex:1;min-height:46px}
+}
+</style>
+<div id="view-inventario" style="display:none"><div id="lkv"><div class="lkv-card" id="lkv-b"></div></div></div>
+<script>
+/* ============================================================================
+   GESTIÓN LUKA · Módulo 59: Inventario del edificio.
+   · Lugares (depósito, sala de máquinas, bloque A…), dentro de cada lugar cajas
+     o bloques, y dentro de cada caja los artículos (también pueden ir sueltos).
+   · Cada artículo: nombre, descripción, uso, unidad y cantidades por estado
+     (funcional, en reparación, dañado). Guarda quién y cuándo cambió algo.
+   · PDF del inventario (con columnas para conteo y firmas), etiqueta para pegar
+     en cada caja y Excel. Todo con el logo del condominio.
+   · Se guarda con los datos del edificio (nube incluida) y se deshace con Ctrl+Z.
+   ============================================================================ */
+(function(){
+  if(window.__lkInv) return; window.__lkInv=1;
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function toast(m,t){ try{ showToast(m,t||'info'); }catch(e){} }
+  function quien(){ try{ var u=window.lukaUsuario&&window.lukaUsuario(); return (u&&(u.nombre||u.usuario))||''; }catch(e){ return ''; } }
+  function nid(p){ return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+  var MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function hoy(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function fLarga(f){ if(!f) return ''; var p=String(f).slice(0,10).split('-'); return +p[2]+' de '+MES[+p[1]-1]+' de '+p[0]; }
+  function fCorta(f){ if(!f) return ''; var p=String(f).slice(0,10).split('-'); return +p[2]+' '+MES[+p[1]-1].slice(0,3)+' '+p[0]; }
+  function edificio(){ try{ return (typeof buildingName==='function'?buildingName():'')||DATA.config.nombreEdificio||'Edificio'; }catch(e){ return 'Edificio'; } }
+  function n0(v){ v=Math.round(+v||0); return v<0?0:v; }
+
+  /* ---------- datos (van dentro de los datos del edificio) ---------- */
+  function INV(){ if(typeof DATA==='undefined'||!DATA) return {lugares:[],cajas:[],items:[]};
+    var v=DATA.inventario; if(!v||typeof v!=='object') v=DATA.inventario={};
+    if(!Array.isArray(v.lugares)) v.lugares=[]; if(!Array.isArray(v.cajas)) v.cajas=[]; if(!Array.isArray(v.items)) v.items=[]; return v; }
+  function guardar(msg){ try{ saveDataLocal(); }catch(e){} try{ if(typeof autosaveIfLinked==='function') autosaveIfLinked(); }catch(e){} if(msg) toast(msg,'success'); }
+  function lugar(id){ return INV().lugares.filter(function(x){ return x.id===id; })[0]; }
+  function caja(id){ return INV().cajas.filter(function(x){ return x.id===id; })[0]; }
+  function item(id){ return INV().items.filter(function(x){ return x.id===id; })[0]; }
+  function cajasDe(lid){ return INV().cajas.filter(function(c){ return c.lugar===lid; }); }
+  function itemsDe(lid,cid){ return INV().items.filter(function(i){ return i.lugar===lid&&(i.caja||'')===(cid||''); }); }
+  function cant(i){ var c=i.c||{}; return {f:n0(c.f),r:n0(c.r),d:n0(c.d)}; }
+  function total(i){ var c=cant(i); return c.f+c.r+c.d; }
+  function suma(L){ return L.reduce(function(s,i){ var c=cant(i); s.f+=c.f; s.r+=c.r; s.d+=c.d; s.t+=c.f+c.r+c.d; return s; },{f:0,r:0,d:0,t:0}); }
+  function porNombre(a,b){ return String(a.nombre).localeCompare(String(b.nombre),'es',{numeric:true}); }
+  var EST=[['f','Funcional'],['r','En reparación'],['d','Dañado']];
+  function dan(n){ return n+(n===1?' dañada':' dañadas'); }
+
+  /* ---------- filtros ---------- */
+  var filtro={q:'',lugar:'',est:''}, form=null, pdfAbierto=false, cerradas={};
+  function txt(i){ return [i.nombre,i.desc,i.uso,i.unidad].join(' ').toLowerCase(); }
+  function pasaEst(i){ var c=cant(i); if(filtro.est==='d') return c.d>0; if(filtro.est==='r') return c.r>0; if(filtro.est==='mal') return c.d>0||c.r>0; if(filtro.est==='f') return c.f>0&&!c.d&&!c.r; return true; }
+  /* qué se ve: un lugar o caja que coincide con la búsqueda muestra todo su contenido */
+  function arbol(){ var q=filtro.q.trim().toLowerCase(), V=INV();
+    return V.lugares.slice().sort(porNombre).filter(function(l){ return !filtro.lugar||l.id===filtro.lugar; }).map(function(l){
+      var lOk=!q||(l.nombre+' '+(l.nota||'')).toLowerCase().indexOf(q)>=0;
+      var bloques=[{caja:null,items:itemsDe(l.id,'')}].concat(cajasDe(l.id).sort(porNombre).map(function(c){ return {caja:c,items:itemsDe(l.id,c.id)}; }));
+      bloques=bloques.map(function(b){ var cOk=lOk||(b.caja&&(b.caja.nombre+' '+(b.caja.nota||'')).toLowerCase().indexOf(q)>=0);
+        var its=b.items.filter(function(i){ return pasaEst(i)&&(cOk||txt(i).indexOf(q)>=0); }).sort(porNombre);
+        return {caja:b.caja,items:its,todos:b.items,visible:its.length>0||(b.caja&&cOk&&!filtro.est)}; }).filter(function(b){ return b.visible; });
+      return {lugar:l,bloques:bloques,visible:bloques.length>0||(lOk&&!filtro.est)}; }).filter(function(x){ return x.visible; }); }
+
+  /* ---------- pantalla ---------- */
+  function ubicar(){ var v=$('view-inventario'), ref=$('view-cronograma')||$('view-publicaciones')||$('view-cajachica'); if(v&&ref&&v.parentNode!==ref.parentNode) ref.parentNode.appendChild(v); }
+  function vista(){ ubicar(); pintar(); }
+  window.lukaInvVista=vista;
+  var ICAJA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+  function pintar(){ var b=$('lkv-b'); if(!b) return; var V=INV(), S=suma(V.items);
+    if(filtro.lugar&&!lugar(filtro.lugar)) filtro.lugar='';
+    b.innerHTML='<div class="lkv-top"><div><h2>Inventario</h2><p>Qué hay en cada depósito, caja o bloque, cuánto hay y en qué estado está.</p></div>'+
+      '<div class="lkv-acts"><button type="button" class="btn" id="lkv-pdfb">PDF</button><button type="button" class="btn" id="lkv-xls">Excel</button><button type="button" class="btn primary" id="lkv-ni">Nuevo artículo</button></div></div>'+
+      '<div class="lkv-num"><div><b>'+V.lugares.length+'</b><span>Lugares</span></div><div><b>'+V.cajas.length+'</b><span>Cajas o bloques</span></div>'+
+      '<div><b>'+S.t+'</b><span>Unidades en total ('+V.items.length+(V.items.length===1?' artículo':' artículos')+')</span></div>'+
+      '<div class="'+(S.d?'alerta':'')+'"><b>'+S.d+'</b><span>Dañadas'+(S.r?' · '+S.r+' en reparación':'')+'</span></div></div>'+
+      '<div id="lkv-f"></div><div id="lkv-p"></div>'+
+      (V.lugares.length?'<div class="lkv-bar"><input type="search" id="lkv-q" placeholder="Buscar artículo, caja o lugar" value="'+esc(filtro.q)+'">'+
+        '<select id="lkv-l" aria-label="Lugar"><option value="">Todos los lugares</option>'+V.lugares.slice().sort(porNombre).map(function(l){ return '<option value="'+esc(l.id)+'"'+(l.id===filtro.lugar?' selected':'')+'>'+esc(l.nombre)+'</option>'; }).join('')+'</select>'+
+        '<select id="lkv-e" aria-label="Estado"><option value="">Todos los estados</option><option value="mal"'+(filtro.est==='mal'?' selected':'')+'>Dañados o en reparación</option><option value="d"'+(filtro.est==='d'?' selected':'')+'>Con unidades dañadas</option><option value="r"'+(filtro.est==='r'?' selected':'')+'>En reparación</option><option value="f"'+(filtro.est==='f'?' selected':'')+'>Todo funcional</option></select>'+
+        '<button type="button" class="btn" id="lkv-nl">Nuevo lugar</button></div>':'')+
+      '<div id="lkv-l2"></div>';
+    $('lkv-ni').onclick=function(){ if(!V.lugares.length){ abrir({tipo:'lugar'}); toast('Primero cree el lugar donde se guarda (por ejemplo «Depósito»).','info'); return; } abrir({tipo:'item',lugar:filtro.lugar||''}); };
+    $('lkv-pdfb').onclick=function(){ pdfAbierto=!pdfAbierto; form=null; pintarForm(); panelPdf(); };
+    $('lkv-xls').onclick=excel;
+    if($('lkv-q')){ $('lkv-q').oninput=function(){ filtro.q=this.value; lista(); };
+      $('lkv-l').onchange=function(){ filtro.lugar=this.value; lista(); };
+      $('lkv-e').onchange=function(){ filtro.est=this.value; lista(); };
+      $('lkv-nl').onclick=function(){ abrir({tipo:'lugar'}); }; }
+    pintarForm(); panelPdf(); lista(); }
+
+  function lista(){ var l=$('lkv-l2'); if(!l) return; var V=INV();
+    if(!V.lugares.length){ l.innerHTML='<div class="lkv-empty"><b>Todavía no hay inventario</b>Empiece por el lugar donde se guardan las cosas, por ejemplo «Depósito del sótano» o «Bloque A». Luego agregue las cajas y lo que hay dentro de cada una.<br><button type="button" class="btn primary" id="lkv-nl0">Crear el primer lugar</button></div>';
+      $('lkv-nl0').onclick=function(){ abrir({tipo:'lugar'}); }; return; }
+    var A=arbol();
+    if(!A.length){ l.innerHTML='<div class="lkv-empty"><b>Nada con esta búsqueda</b>Pruebe con otra palabra o cambie el lugar o el estado.</div>'; return; }
+    l.innerHTML=A.map(function(x){ var lg=x.lugar, todos=INV().items.filter(function(i){ return i.lugar===lg.id; }), S=suma(todos), nc=cajasDe(lg.id).length;
+      return '<section class="lkv-lugar" data-l="'+esc(lg.id)+'"><div class="lkv-lh"><div class="t"><b>'+esc(lg.nombre)+'</b><span>'+nc+(nc===1?' caja o bloque':' cajas o bloques')+' · '+S.t+' unidades'+(S.d?' · '+dan(S.d):'')+(S.r?' · '+S.r+' en reparación':'')+(lg.nota?' · '+esc(lg.nota):'')+'</span></div>'+
+        '<button type="button" data-a="ncaja">Agregar caja</button><button type="button" data-a="nitem">Agregar artículo</button><button type="button" data-a="elug">Editar</button><button type="button" data-a="dlug">Eliminar</button></div>'+
+        x.bloques.map(function(bq){ return bloque(lg,bq); }).join('')+
+        (!x.bloques.length?'<div class="lkv-vacio" style="padding-left:14px">Este lugar está vacío. Agregue una caja o un artículo.</div>':'')+'</section>'; }).join(''); }
+  function bloque(lg,bq){ var c=bq.caja, S=suma(bq.todos), id=c?c.id:'';
+    var cab=c?'<div class="lkv-ch"><button type="button" class="tg" data-a="tg" aria-label="Mostrar u ocultar">'+ICAJA+'</button><div class="t" data-a="tg"><b>'+esc(c.nombre)+'</b><span>'+bq.todos.length+(bq.todos.length===1?' artículo':' artículos')+' · '+S.t+' unidades'+(S.d?' · '+dan(S.d):'')+(c.nota?' · '+esc(c.nota):'')+'</span></div>'+
+      '<div class="lkv-op"><button type="button" data-a="nitem">Agregar artículo</button><button type="button" data-a="etiq">Etiqueta</button><button type="button" data-a="ecaja">Editar</button><button type="button" class="del" data-a="dcaja">Eliminar</button></div></div>'
+      :'<div class="lkv-ch"><span class="tg"></span><div class="t"><b>Sueltos en '+esc(lg.nombre)+'</b><span>Fuera de cualquier caja</span></div></div>';
+    var cuerpo=bq.items.length?'<div class="lkv-it cab"><span>Artículo</span><span>Funcional</span><span>Reparación</span><span>Dañado</span><span>Total</span><span></span></div>'+bq.items.map(fila).join('')
+      :'<div class="lkv-vacio">'+(bq.todos.length?'Ningún artículo de esta caja coincide con el filtro.':'Caja vacía.')+'</div>';
+    return '<div class="lkv-caja'+(cerradas[id]?' cerrada':'')+'" data-c="'+esc(id)+'">'+cab+'<div class="lkv-items">'+cuerpo+'</div></div>'; }
+  function fila(i){ var c=cant(i), t=c.f+c.r+c.d, u='';
+    var sub=[i.desc||'',[i.uso?'Uso: '+i.uso:'',i.unidad&&i.unidad!=='unid.'?'En '+i.unidad:''].filter(Boolean).join(' · ')].filter(Boolean).map(esc).join('\n');
+    var q=function(v,cls,lab){ return '<span class="q'+(v?'':' cero')+(v&&cls?' '+cls:'')+'"><i>'+lab+'</i>'+v+'</span>'; };
+    return '<div class="lkv-it" data-i="'+esc(i.id)+'"><div class="n"><b>'+esc(i.nombre)+u+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>'+
+      q(c.f,'','Funcional')+q(c.r,'mal','Reparación')+q(c.d,'mal','Dañado')+'<span class="q tot"><i>Total</i>'+t+'</span>'+
+      '<div class="lkv-op"><button type="button" data-a="eitem">Editar</button><button type="button" class="del" data-a="ditem">Eliminar</button></div></div>'; }
+
+  /* ---------- acciones ---------- */
+  document.addEventListener('click',function(e){ var b=$('lkv-b'); if(!b||!b.contains(e.target)) return; var a=e.target.closest('[data-a]'); if(!a) return;
+    var sec=a.closest('[data-l]'), lg=sec&&lugar(sec.dataset.l), cj=a.closest('[data-c]'), c=cj&&cj.dataset.c?caja(cj.dataset.c):null, it=a.closest('[data-i]'), i=it&&item(it.dataset.i), act=a.dataset.a;
+    if(act==='tg'&&cj){ var id=cj.dataset.c; cerradas[id]=!cerradas[id]; cj.classList.toggle('cerrada',!!cerradas[id]); }
+    else if(act==='ncaja'&&lg) abrir({tipo:'caja',lugar:lg.id});
+    else if(act==='nitem'&&lg) abrir({tipo:'item',lugar:lg.id,caja:c?c.id:''});
+    else if(act==='elug'&&lg) abrir(Object.assign({tipo:'lugar'},lg));
+    else if(act==='ecaja'&&c) abrir(Object.assign({tipo:'caja'},c));
+    else if(act==='eitem'&&i) abrir(Object.assign({tipo:'item'},JSON.parse(JSON.stringify(i))));
+    else if(act==='etiq'&&c) abrirPdf(function(){ return etiquetas([c]); },'Etiqueta '+c.nombre);
+    else if(act==='dlug'&&lg){ var nc=cajasDe(lg.id).length, ni=INV().items.filter(function(x){ return x.lugar===lg.id; }).length;
+      if(!confirm('¿Eliminar «'+lg.nombre+'»'+(nc||ni?' con '+nc+(nc===1?' caja':' cajas')+' y '+ni+(ni===1?' artículo':' artículos'):'')+'?\nSe puede deshacer con Ctrl+Z o el botón Deshacer.')) return;
+      var V=INV(); V.lugares=V.lugares.filter(function(x){ return x!==lg; }); V.cajas=V.cajas.filter(function(x){ return x.lugar!==lg.id; }); V.items=V.items.filter(function(x){ return x.lugar!==lg.id; });
+      form=null; guardar('Lugar eliminado'); pintar(); }
+    else if(act==='dcaja'&&c){ var its=itemsDe(c.lugar,c.id);
+      if(!confirm('¿Eliminar la caja «'+c.nombre+'»?'+(its.length?'\nSus '+its.length+(its.length===1?' artículo queda suelto':' artículos quedan sueltos')+' en el mismo lugar.':''))) return;
+      its.forEach(function(x){ x.caja=''; histo(x,'La caja «'+c.nombre+'» se eliminó: quedó suelto'); }); var V2=INV(); V2.cajas=V2.cajas.filter(function(x){ return x!==c; });
+      form=null; guardar('Caja eliminada'); pintar(); }
+    else if(act==='ditem'&&i){ if(!confirm('¿Eliminar «'+i.nombre+'» ('+total(i)+' '+(i.unidad||'unid.')+')?')) return;
+      var V3=INV(); V3.items=V3.items.filter(function(x){ return x!==i; }); form=null; guardar('Artículo eliminado'); pintar(); } });
+  function histo(i,t){ i.hist=(i.hist||[]); i.hist.unshift({f:new Date().toISOString(),u:quien(),t:t}); if(i.hist.length>40) i.hist.length=40; i.act=new Date().toISOString(); i.por=quien(); }
+
+  /* ---------- formularios ---------- */
+  function abrir(f){ form=f; pdfAbierto=false; pintar(); var x=document.querySelector('#lkv-f input'); if(x){ x.focus(); x.scrollIntoView({block:'center',behavior:'smooth'}); } }
+  var USOS=['Limpieza','Mantenimiento','Jardinería','Seguridad','Áreas sociales','Piscina','Gimnasio','Eventos','Oficina','Electricidad','Plomería','Pintura','Decoración'];
+  var UNIDADES=['unid.','pares','juegos','cajas','paquetes','metros','rollos','litros','galones','kg','bolsas'];
+  function pintarForm(){ var f=$('lkv-f'); if(!f) return; if(!form){ f.innerHTML=''; return; } var t=form, V=INV(), nuevo=!t.id;
+    var pie=function(otra){ return '<p class="lkv-msg" id="lkv-m"></p><div class="lkv-pie"><button type="button" class="btn" id="lkv-cn">Cancelar</button>'+(otra&&nuevo?'<button type="button" class="btn" id="lkv-otra">Guardar y agregar otro</button>':'')+'<button type="button" class="btn primary" id="lkv-ok">'+(nuevo?'Agregar':'Guardar cambios')+'</button></div>'; };
+    var opsLug=function(sel){ return V.lugares.slice().sort(porNombre).map(function(l){ return '<option value="'+esc(l.id)+'"'+(l.id===sel?' selected':'')+'>'+esc(l.nombre)+'</option>'; }).join(''); };
+    if(t.tipo==='lugar'){
+      f.innerHTML='<div class="lkv-form"><h3>'+(nuevo?'Nuevo lugar':'Editar lugar')+'</h3><div class="lkv-g">'+
+        '<label class="dos">Nombre del lugar<input id="lkv-nom" maxlength="80" value="'+esc(t.nombre||'')+'" placeholder="Ej.: Depósito del sótano, Bloque A, Sala de máquinas"></label>'+
+        '<label class="dos">Nota (opcional)<input id="lkv-not" maxlength="160" value="'+esc(t.nota||'')+'" placeholder="Ej.: La llave la tiene el conserje"></label></div>'+pie(false)+'</div>';
+    } else if(t.tipo==='caja'){
+      f.innerHTML='<div class="lkv-form"><h3>'+(nuevo?'Nueva caja o bloque':'Editar caja o bloque')+'</h3><div class="lkv-g">'+
+        '<label class="dos">Nombre<input id="lkv-nom" maxlength="80" value="'+esc(t.nombre||'')+'" placeholder="Ej.: Caja 1, Estante A, Bloque de herramientas"></label>'+
+        '<label class="dos">Está en<select id="lkv-lug">'+opsLug(t.lugar)+'</select></label>'+
+        '<label class="full">Descripción (opcional)<input id="lkv-not" maxlength="200" value="'+esc(t.nota||'')+'" placeholder="Ej.: Caja azul de plástico, segundo estante a la izquierda"></label></div>'+pie(false)+'</div>';
+    } else {
+      var c=cant(t);
+      f.innerHTML='<div class="lkv-form"><h3>'+(nuevo?'Nuevo artículo':'Editar artículo')+'</h3><div class="lkv-g">'+
+        '<label class="dos">Qué es<input id="lkv-nom" maxlength="100" value="'+esc(t.nombre||'')+'" placeholder="Ej.: Sillas plásticas blancas, Escalera de aluminio"></label>'+
+        '<label>Lugar<select id="lkv-lug">'+opsLug(t.lugar||(V.lugares.length===1?V.lugares[0].id:''))+'</select></label>'+
+        '<label>Caja o bloque<select id="lkv-caj"></select></label>'+
+        '<div class="lkv-cant"><label>Funcional<input id="lkv-cf" type="number" min="0" step="1" inputmode="numeric" value="'+(nuevo&&!c.f?'':c.f)+'" placeholder="0"></label>'+
+          '<label>En reparación<input id="lkv-cr" type="number" min="0" step="1" inputmode="numeric" value="'+(c.r||'')+'" placeholder="0"></label>'+
+          '<label>Dañado<input id="lkv-cd" type="number" min="0" step="1" inputmode="numeric" value="'+(c.d||'')+'" placeholder="0"></label>'+
+          '<div class="tot">Total <b id="lkv-ct">'+(c.f+c.r+c.d)+'</b></div></div>'+
+        '<label>Unidad<input id="lkv-un" maxlength="20" list="lkv-unl" value="'+esc(t.unidad||'unid.')+'"><datalist id="lkv-unl">'+UNIDADES.map(function(u){ return '<option value="'+u+'">'; }).join('')+'</datalist></label>'+
+        '<label>Uso<input id="lkv-uso" maxlength="60" list="lkv-usl" value="'+esc(t.uso||'')+'" placeholder="Ej.: Áreas sociales"><datalist id="lkv-usl">'+usos().map(function(u){ return '<option value="'+esc(u)+'">'; }).join('')+'</datalist></label>'+
+        '<label class="dos">Descripción (opcional)<textarea id="lkv-des" maxlength="600" placeholder="Marca, modelo, color, número de serie, qué tiene dañado…">'+esc(t.desc||'')+'</textarea></label>'+
+        '</div>'+(t.hist&&t.hist.length?'<div class="lkv-hist"><b style="color:#0B2440">Historial</b>'+t.hist.map(function(h){ return '<div>'+esc(fCorta(h.f))+' · '+esc(h.t)+(h.u?' · '+esc(h.u):'')+'</div>'; }).join('')+'</div>':'')+pie(true)+'</div>';
+      var cajas=function(){ var l=$('lkv-lug').value, s=$('lkv-caj'), sel=(form.lugar===l?form.caja:'')||'';
+        s.innerHTML='<option value="">Suelto en el lugar</option>'+cajasDe(l).sort(porNombre).map(function(c){ return '<option value="'+esc(c.id)+'"'+(c.id===sel?' selected':'')+'>'+esc(c.nombre)+'</option>'; }).join('')+'<option value="+">Nueva caja…</option>'; };
+      cajas(); $('lkv-lug').onchange=cajas;
+      $('lkv-caj').onchange=function(){ if(this.value!=='+') return; var nom=prompt('Nombre de la nueva caja o bloque (ej.: Caja 4)'); if(!nom||!nom.trim()){ this.value=''; return; }
+        var c={id:nid('c'),lugar:$('lkv-lug').value,nombre:nom.trim(),nota:''}; INV().cajas.push(c); form.lugar=c.lugar; form.caja=c.id; cajas(); };
+      var sumar=function(){ $('lkv-ct').textContent=n0($('lkv-cf').value)+n0($('lkv-cr').value)+n0($('lkv-cd').value); };
+      ['lkv-cf','lkv-cr','lkv-cd'].forEach(function(k){ $(k).oninput=sumar; });
+    }
+    $('lkv-cn').onclick=function(){ form=null; pintar(); };
+    $('lkv-ok').onclick=function(){ guardarForm(false); };
+    if($('lkv-otra')) $('lkv-otra').onclick=function(){ guardarForm(true); };
+    $('lkv-nom').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); guardarForm(false); } }; }
+  function usos(){ var s={}; USOS.forEach(function(u){ s[u]=1; }); INV().items.forEach(function(i){ if(i.uso) s[i.uso]=1; }); return Object.keys(s).sort(); }
+  function guardarForm(otra){ var t=form, V=INV(), nom=$('lkv-nom').value.trim(), msg=$('lkv-m');
+    if(!nom){ msg.textContent='Escriba el nombre.'; $('lkv-nom').focus(); return; }
+    if(t.tipo==='lugar'){ var x=t.id?lugar(t.id):null;
+      if(V.lugares.some(function(l){ return l!==x&&l.nombre.toLowerCase()===nom.toLowerCase(); })){ msg.textContent='Ya existe un lugar con ese nombre.'; return; }
+      if(x){ x.nombre=nom; x.nota=$('lkv-not').value.trim(); } else V.lugares.push({id:nid('l'),nombre:nom,nota:$('lkv-not').value.trim(),creado:new Date().toISOString()});
+      form=null; guardar(x?'Lugar actualizado':'Lugar creado. Ahora agregue sus cajas o artículos.'); pintar(); return; }
+    if(t.tipo==='caja'){ var lid=$('lkv-lug').value, c=t.id?caja(t.id):null; if(!lid){ msg.textContent='Elija el lugar.'; return; }
+      if(c){ if(c.lugar!==lid) itemsDe(c.lugar,c.id).forEach(function(i){ i.lugar=lid; histo(i,'Se movió con su caja a «'+((lugar(lid)||{}).nombre||'')+'»'); }); c.nombre=nom; c.lugar=lid; c.nota=$('lkv-not').value.trim(); }
+      else V.cajas.push({id:nid('c'),lugar:lid,nombre:nom,nota:$('lkv-not').value.trim(),creado:new Date().toISOString()});
+      form=null; guardar(c?'Caja actualizada':'Caja creada'); pintar(); return; }
+    var lid2=$('lkv-lug').value, cid=$('lkv-caj').value; if(cid==='+') cid=''; if(!lid2){ msg.textContent='Elija el lugar.'; return; }
+    var nc={f:n0($('lkv-cf').value),r:n0($('lkv-cr').value),d:n0($('lkv-cd').value)};
+    if(!nc.f&&!nc.r&&!nc.d){ msg.textContent='Escriba cuántos hay (en al menos un estado).'; $('lkv-cf').focus(); return; }
+    var datos={nombre:nom,lugar:lid2,caja:cid,c:nc,unidad:$('lkv-un').value.trim()||'unid.',uso:$('lkv-uso').value.trim(),desc:$('lkv-des').value.trim()};
+    var i=t.id?item(t.id):null;
+    if(i){ var antes=cant(i), cambios=[];
+      EST.forEach(function(e){ if(antes[e[0]]!==nc[e[0]]) cambios.push(e[1]+': '+antes[e[0]]+' → '+nc[e[0]]); });
+      if(i.lugar!==lid2||(i.caja||'')!==cid) cambios.push('Movido a '+(cid?'«'+((caja(cid)||{}).nombre||'')+'» en ':'suelto en ')+'«'+((lugar(lid2)||{}).nombre||'')+'»');
+      if(i.nombre!==nom) cambios.push('Nombre: «'+i.nombre+'» → «'+nom+'»');
+      if((i.desc||'')!==datos.desc||(i.uso||'')!==datos.uso||(i.unidad||'unid.')!==datos.unidad) cambios.push('Datos actualizados');
+      Object.assign(i,datos); if(cambios.length) histo(i,cambios.join(' · ')); }
+    else { i=Object.assign({id:nid('i'),creado:new Date().toISOString()},datos); histo(i,'Registrado: '+EST.filter(function(e){ return nc[e[0]]; }).map(function(e){ return nc[e[0]]+' '+e[1].toLowerCase(); }).join(', ')); V.items.push(i); }
+    if(cid) cerradas[cid]=false;
+    form=otra?{tipo:'item',lugar:lid2,caja:cid,unidad:datos.unidad,uso:datos.uso}:null;
+    guardar(t.id?'Cambios guardados':'Artículo agregado'); pintar();
+    if(otra){ var n=$('lkv-nom'); if(n) n.focus(); } }
+
+  /* ---------- PDF ---------- */
+  function panelPdf(){ var p=$('lkv-p'); if(!p) return; if(!pdfAbierto){ p.innerHTML=''; return; } var V=INV();
+    var A=arbol(), ni=A.reduce(function(s,x){ return s+x.bloques.reduce(function(s2,b){ return s2+b.items.length; },0); },0), cajasV=[];
+    A.forEach(function(x){ x.bloques.forEach(function(b){ if(b.caja) cajasV.push(b.caja); }); });
+    p.innerHTML='<div class="lkv-pdf"><h3>Inventario en PDF</h3><p style="margin:0;font-size:13px;color:#5B6B7F">Sale con lo que muestra la lista ahora ('+ni+(ni===1?' artículo':' artículos')+'). Use el buscador, el lugar o el estado para sacar solo una parte, por ejemplo lo dañado del depósito.</p>'+
+      '<div class="lkv-g" style="margin-top:12px"><label class="dos">Título<input id="lkv-pt" maxlength="60" value="Inventario"></label><label class="dos">Entregar a (opcional)<input id="lkv-pa" maxlength="60" placeholder="Ej.: Conserje, nueva administración"></label></div>'+
+      '<div class="lkv-chk"><label><input type="checkbox" id="lkv-pd" checked> Incluir descripción y uso</label><label><input type="checkbox" id="lkv-pc"> Columnas para contar (revisión física)</label><label><input type="checkbox" id="lkv-pf" checked> Espacio para firmas</label></div>'+
+      '<div class="lkv-pie" style="justify-content:flex-start"><button type="button" class="btn primary" id="lkv-pg"'+(ni?'':' disabled')+'>Generar PDF</button><button type="button" class="btn" id="lkv-pe"'+(cajasV.length?'':' disabled')+'>Etiquetas de las cajas ('+cajasV.length+')</button><button type="button" class="btn" id="lkv-px">Cerrar</button></div></div>';
+    $('lkv-px').onclick=function(){ pdfAbierto=false; panelPdf(); };
+    $('lkv-pg').onclick=function(){ var o={titulo:$('lkv-pt').value.trim()||'Inventario',para:$('lkv-pa').value.trim(),desc:$('lkv-pd').checked,conteo:$('lkv-pc').checked,firmas:$('lkv-pf').checked};
+      abrirPdf(function(){ return pdfInventario(arbol(),o); },o.titulo+' '+edificio()); };
+    $('lkv-pe').onclick=function(){ abrirPdf(function(){ return etiquetas(cajasV); },'Etiquetas de cajas '+edificio()); }; }
+  function abrirPdf(fn,nombre){ var w=null; try{ w=window.open('','_blank'); if(w) w.document.write('<p style="font-family:sans-serif;padding:24px">Preparando el PDF…</p>'); }catch(e){}
+    fn().then(function(doc){ var n=(nombre+' '+hoy()).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()+'.pdf'; if(w){ try{ w.location=doc.output('bloburl'); return; }catch(e){} } doc.save(n); })
+      .catch(function(e){ if(w) try{ w.close(); }catch(x){} toast(e.message||'No se pudo generar el PDF','error'); }); }
+  function jsPDFlib(){ return (window.jspdf&&window.jspdf.jsPDF)?Promise.resolve(window.jspdf.jsPDF):window.loadLib(window.LIB.jspdf).then(function(){ return window.jspdf.jsPDF; }); }
+  function logoPng(src){ return new Promise(function(res){ if(!src) return res(null); var im=new Image(); im.onload=function(){ try{
+      var w=im.naturalWidth||300, h=im.naturalHeight||150, k=Math.min(1,900/Math.max(w,h)); if(w*k<300) k=300/w;
+      var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); res({src:c.toDataURL('image/png'),w:c.width,h:c.height}); }catch(e){ res(null); } };
+      im.onerror=function(){ res(null); }; im.src=src; }); }
+  /* documento base: fuentes de LUKA y encabezado con el logo del condominio (o su nombre si no tiene logo) */
+  function base(){ var lg=''; try{ lg=(DATA.config&&DATA.config.logo)||''; }catch(e){}
+    return Promise.all([jsPDFlib(),logoPng(lg)]).then(function(rr){ var J=rr[0], LG=rr[1];
+      var doc=new J({unit:'pt',format:'letter'}), K={doc:doc,W:612,H:792,L:44,R:568,AZ:[11,36,64],NG:[0,0,0],GR:[90,100,112]};
+      var rob=false; try{ var FU=window.__lkFuentes||{}; Object.keys(FU).forEach(function(k){ doc.addFileToVFS(k+'.ttf',FU[k]); });
+        [['Roboto-Regular','Roboto','normal'],['Roboto-Medium','Roboto','medium'],['Roboto-Bold','Roboto','bold'],['RobotoCondensed-Bold','RobotoC','bold']].forEach(function(f){ if(FU[f[0]]){ doc.addFont(f[0]+'.ttf',f[1],f[2]); rob=true; } }); }catch(e){ rob=false; }
+      K.F=function(w){ if(!rob){ doc.setFont('helvetica',w==='normal'?'normal':'bold'); return; } if(w==='cond') doc.setFont('RobotoC','bold'); else doc.setFont('Roboto',w); };
+      K.col=function(c){ doc.setTextColor(c[0],c[1],c[2]); };
+      K.cab=function(titulo,sub){ var L=K.L,R=K.R;
+        if(LG){ try{ var bw=120, bh=46, k=Math.min(bw/LG.w,bh/LG.h); doc.addImage(LG.src,'PNG',L,28+(bh-LG.h*k)/2,LG.w*k,LG.h*k,undefined,'FAST'); }catch(e){} }
+        else { K.F('bold'); doc.setFontSize(13); K.col(K.AZ); doc.text(doc.splitTextToSize(edificio(),200).slice(0,2),L,46); }
+        K.F('cond'); doc.setFontSize(17); K.col(K.AZ); doc.text(String(titulo).toUpperCase(),R,48,{align:'right',charSpace:.6});
+        K.F('normal'); doc.setFontSize(9.5); K.col(K.GR); doc.text(sub||(edificio()+' · al '+fLarga(hoy())),R,63,{align:'right'});
+        doc.setDrawColor(K.AZ[0],K.AZ[1],K.AZ[2]); doc.setLineWidth(1.3); doc.line(L,80,R,80); return 100; };
+      K.numerar=function(txt){ var n=doc.getNumberOfPages(); for(var pg=1;pg<=n;pg++){ doc.setPage(pg); K.F('normal'); doc.setFontSize(8); K.col(K.GR); doc.text(txt,K.L,K.H-24); doc.text('Página '+pg+' de '+n,K.R,K.H-24,{align:'right'}); } };
+      return K; }); }
+  function pdfInventario(A,o){ return base().then(function(K){ var doc=K.doc, L=K.L, R=K.R, H=K.H, F=K.F, col=K.col, AZ=K.AZ, NG=K.NG, GR=K.GR;
+    var y=K.cab(o.titulo);
+    var todos=[]; A.forEach(function(x){ x.bloques.forEach(function(b){ todos=todos.concat(b.items); }); }); var S=suma(todos), ncaj=A.reduce(function(s,x){ return s+x.bloques.filter(function(b){ return b.caja; }).length; },0);
+    var info=[]; if(o.para) info.push(['ENTREGAR A',o.para]); info.push(['LUGARES',String(A.length)],['CAJAS O BLOQUES',String(ncaj)],['UNIDADES',S.t+' ('+todos.length+' artículos)'],['DAÑADAS / REPARACIÓN',S.d+' / '+S.r]);
+    var cw=(R-L)/info.length; info.forEach(function(it,i){ F('cond'); doc.setFontSize(7.5); col(AZ); doc.text(it[0],L+i*cw,y,{charSpace:.6}); F('medium'); doc.setFontSize(10.5); col(NG); doc.text(doc.splitTextToSize(it[1],cw-10).slice(0,2),L+i*cw,y+14); });
+    y+=40;
+    if(o.conteo){ F('normal'); doc.setFontSize(8.5); col(GR); doc.text('Revisión física: anote en «Contado» cuántas unidades encontró y marque OK si coincide con el total.',L,y-8); y+=8; }
+    /* columnas */
+    var X=o.conteo?{n:L,art:L+22,f:R-250,r:R-202,d:R-154,t:R-112,c:R-40,ok:R}:{n:L,art:L+22,f:R-176,r:R-124,d:R-72,t:R};
+    var TW=(o.conteo?X.f:X.f)-X.art-30;
+    var cabTabla=function(){ doc.setFillColor(238,242,247); doc.rect(L,y-10,R-L,15,'F'); F('cond'); doc.setFontSize(7.5); col(AZ);
+      doc.text('N°',X.n+2,y); doc.text('ARTÍCULO',X.art,y,{charSpace:.4});
+      doc.text('FUNC.',X.f,y,{align:'right',charSpace:.4}); doc.text('REPAR.',X.r,y,{align:'right',charSpace:.4}); doc.text('DAÑADO',X.d,y,{align:'right',charSpace:.4}); doc.text('TOTAL',X.t,y,{align:'right',charSpace:.4});
+      if(o.conteo){ doc.text('CONTADO',X.c,y,{align:'right',charSpace:.4}); doc.text('OK',X.ok-6,y,{align:'right',charSpace:.4}); }
+      y+=16; };
+    var pie=function(){};
+    var salto=function(n,rep){ if(y+n>H-60){ doc.addPage(); y=K.cab(o.titulo); if(rep) rep(); return true; } return false; };
+    var k=0;
+    A.forEach(function(x){ var lg=x.lugar, its=[]; x.bloques.forEach(function(b){ its=its.concat(b.items); }); var SL=suma(its);
+      salto(70);
+      doc.setFillColor(AZ[0],AZ[1],AZ[2]); doc.rect(L,y-12,R-L,22,'F'); F('bold'); doc.setFontSize(11); doc.setTextColor(255,255,255);
+      doc.text(doc.splitTextToSize(lg.nombre.toUpperCase(),330)[0],L+10,y+3); F('normal'); doc.setFontSize(9); doc.text(SL.t+' unidades'+(SL.d?' · '+dan(SL.d):''),R-10,y+3,{align:'right'});
+      y+=22; if(lg.nota){ F('normal'); doc.setFontSize(8.5); col(GR); doc.text(doc.splitTextToSize(lg.nota,R-L)[0],L,y); y+=12; }
+      x.bloques.forEach(function(b){ if(!b.items.length&&!b.caja) return;
+        salto(56);
+        var tit=b.caja?b.caja.nombre:'Sueltos (fuera de cajas)';
+        F('bold'); doc.setFontSize(10); col(AZ); doc.text(tit,L,y+4); var tw=doc.getTextWidth(tit);
+        if(b.caja&&b.caja.nota){ F('normal'); doc.setFontSize(8.5); col(GR); doc.text(doc.splitTextToSize('· '+b.caja.nota,R-L-tw-10)[0],L+tw+6,y+4); }
+        y+=16; cabTabla();
+        if(!b.items.length){ F('normal'); doc.setFontSize(9); col(GR); doc.text('Caja vacía.',X.art,y); y+=16; return; }
+        b.items.forEach(function(i){ var c=cant(i); k++;
+          F('medium'); doc.setFontSize(9.8); var tl=doc.splitTextToSize(i.nombre+(i.unidad&&i.unidad!=='unid.'?' ('+i.unidad+')':''),TW);
+          var sub=o.desc?[i.desc||'',i.uso?'Uso: '+i.uso:''].filter(Boolean).join(' · '):''; F('normal'); doc.setFontSize(8.5); var sl=sub?doc.splitTextToSize(sub,TW).slice(0,4):[];
+          var alto=tl.length*12+sl.length*10.5+8;
+          salto(alto+4,function(){ F('bold'); doc.setFontSize(9); col(AZ); doc.text(lg.nombre+' · '+tit+' (continuación)',L,y); y+=14; cabTabla(); });
+          F('normal'); doc.setFontSize(9); col(GR); doc.text(String(k),X.n+2,y);
+          F('medium'); doc.setFontSize(9.8); col(NG); doc.text(tl,X.art,y); var yy=y+(tl.length-1)*12;
+          if(sl.length){ yy+=11; F('normal'); doc.setFontSize(8.5); col(GR); doc.text(sl,X.art,yy); }
+          var num=function(v,xx,fuerte){ if(!v){ F('normal'); doc.setFontSize(9.5); doc.setTextColor(190,198,208); doc.text('0',xx,y,{align:'right'}); return; } F(fuerte?'bold':'normal'); doc.setFontSize(9.8); col(fuerte?AZ:NG); doc.text(String(v),xx,y,{align:'right'}); };
+          num(c.f,X.f); num(c.r,X.r,true); num(c.d,X.d,true); F('bold'); doc.setFontSize(9.8); col(NG); doc.text(String(c.f+c.r+c.d),X.t,y,{align:'right'});
+          if(o.conteo){ doc.setDrawColor(150,160,172); doc.setLineWidth(.6); doc.line(X.c-44,y+2,X.c,y+2); doc.setDrawColor(AZ[0],AZ[1],AZ[2]); doc.rect(X.ok-14,y-8,10,10); }
+          y=yy+8; doc.setDrawColor(226,231,238); doc.setLineWidth(.5); doc.line(L,y-2,R,y-2); y+=10; });
+        y+=4; });
+      salto(24); F('bold'); doc.setFontSize(9.5); col(AZ); doc.text('Total '+lg.nombre,X.art,y);
+      doc.text(String(SL.f),X.f,y,{align:'right'}); doc.text(String(SL.r),X.r,y,{align:'right'}); doc.text(String(SL.d),X.d,y,{align:'right'}); doc.text(String(SL.t),X.t,y,{align:'right'});
+      doc.setDrawColor(AZ[0],AZ[1],AZ[2]); doc.setLineWidth(.9); doc.line(L,y-11,R,y-11); y+=26; });
+    /* resumen por estado */
+    if(A.length>1){ salto(40); doc.setDrawColor(AZ[0],AZ[1],AZ[2]); doc.setLineWidth(1.2); doc.line(L,y-10,R,y-10);
+      F('bold'); doc.setFontSize(11); col(AZ); doc.text('TOTAL GENERAL',L,y+4); F('normal'); doc.setFontSize(10); col(NG);
+      doc.text(S.f+' funcionales  ·  '+S.r+' en reparación  ·  '+S.d+' dañadas  ·  '+S.t+' unidades',R,y+4,{align:'right'}); y+=28; }
+    if(o.firmas){ salto(64); var fy=Math.min(y+44,H-72), c1=L, c2=(L+R)/2+20, ww=(R-L)/2-20;
+      doc.setDrawColor(NG[0],NG[1],NG[2]); doc.setLineWidth(.8); doc.line(c1,fy,c1+ww,fy); doc.line(c2,fy,c2+ww,fy);
+      F('cond'); doc.setFontSize(7.5); col(AZ); doc.text('ADMINISTRACIÓN',c1,fy+13,{charSpace:.8}); doc.text(o.para?('RECIBIDO POR · '+o.para.toUpperCase()):'REVISADO POR',c2,fy+13,{charSpace:.8});
+      F('normal'); doc.setFontSize(9); col(GR); doc.text('Nombre, firma y fecha',c1,fy+26); doc.text('Nombre, firma y fecha',c2,fy+26); }
+    K.numerar('Gestión LUKA · Inventario · '+edificio());
+    return doc; }); }
+  /* etiqueta para pegar en la caja: nombre grande, lugar y lo que contiene */
+  function etiquetas(C){ return base().then(function(K){ var doc=K.doc, L=K.L, R=K.R, H=K.H, F=K.F, col=K.col, AZ=K.AZ, NG=K.NG, GR=K.GR;
+    C.forEach(function(c,ix){ if(ix) doc.addPage(); var y=K.cab('Contenido de la caja',edificio()+' · actualizado al '+fLarga(hoy()));
+      var lg=lugar(c.lugar), its=itemsDe(c.lugar,c.id).sort(porNombre), S=suma(its);
+      y+=30; F('bold'); var fs=60; doc.setFontSize(fs); while(fs>26&&doc.getTextWidth(c.nombre.toUpperCase())>R-L){ fs-=2; doc.setFontSize(fs); }
+      col(AZ); var nl=doc.splitTextToSize(c.nombre.toUpperCase(),R-L).slice(0,2); doc.text(nl,L,y+fs*.7); y+=fs*.7+(nl.length-1)*fs*1.05+22;
+      F('medium'); doc.setFontSize(14); col(NG); doc.text('Lugar: '+(lg?lg.nombre:''),L,y); y+=18;
+      if(c.nota){ F('normal'); doc.setFontSize(11); col(GR); doc.text(doc.splitTextToSize(c.nota,R-L).slice(0,2),L,y); y+=16; }
+      F('normal'); doc.setFontSize(11); col(GR); doc.text(its.length+(its.length===1?' artículo':' artículos')+' · '+S.t+' unidades'+(S.d?' · '+dan(S.d):''),L,y); y+=14;
+      doc.setDrawColor(AZ[0],AZ[1],AZ[2]); doc.setLineWidth(1.2); doc.line(L,y,R,y); y+=24;
+      if(!its.length){ F('normal'); doc.setFontSize(13); col(GR); doc.text('Caja vacía.',L,y); return; }
+      var cols=its.length>16?2:1, cwid=(R-L-(cols-1)*24)/cols, filas=Math.ceil(its.length/cols), fsz=its.length>40?9.5:(its.length>16?11:13), paso=fsz*1.9;
+      if(y+filas*paso>H-60){ paso=(H-60-y)/filas; fsz=Math.max(7.5,paso/1.7); }
+      its.forEach(function(i,j){ var cc=Math.floor(j/filas), r=j-cc*filas, x=L+cc*(cwid+24), yy=y+r*paso, ct=cant(i), t=ct.f+ct.r+ct.d;
+        F('bold'); doc.setFontSize(fsz); col(AZ); doc.text(String(t),x+34,yy,{align:'right'});
+        F('medium'); col(NG); var nom=i.nombre+(i.unidad&&i.unidad!=='unid.'?' ('+i.unidad+')':''); var extra=(ct.d||ct.r)?'  '+[ct.d?ct.d+' dañ.':'',ct.r?ct.r+' rep.':''].filter(Boolean).join(', '):'';
+        var wmax=cwid-44-(extra?doc.getTextWidth(extra)+4:0); while(nom.length>4&&doc.getTextWidth(nom)>wmax) nom=nom.slice(0,-2); if(nom!==i.nombre&&doc.getTextWidth(nom)>=wmax-2) nom=nom.replace(/.$/,'…');
+        doc.text(nom,x+44,yy); if(extra){ F('normal'); col(GR); doc.text(extra,x+cwid,yy,{align:'right'}); }
+        doc.setDrawColor(226,231,238); doc.setLineWidth(.5); doc.line(x,yy+paso*.38,x+cwid,yy+paso*.38); }); });
+    K.numerar('Gestión LUKA · Inventario · '+edificio());
+    return doc; }); }
+
+  /* ---------- Excel ---------- */
+  function excel(){ try{ var V=INV(); if(!V.items.length&&!V.cajas.length) return toast('Todavía no hay nada en el inventario.','info');
+      var A=arbol(), H=function(t){ return {v:t,s:XS.HEADER}; }, T=function(t,s){ return {v:t==null?'':t,s:s||XS.CELL}; }, N=function(v,s){ return {v:v,n:1,s:s||XS.NUM}; };
+      var rows=[[{v:'INVENTARIO',s:XS.TITLE}],[{v:edificio()+' · al '+fLarga(hoy()),s:XS.SUBTITLE}],[''],
+        [H('Lugar'),H('Caja o bloque'),H('Artículo'),H('Descripción'),H('Uso'),H('Unidad'),H('Funcional'),H('En reparación'),H('Dañado'),H('Total'),H('Actualizado'),H('Por')]], tt={f:0,r:0,d:0,t:0};
+      A.forEach(function(x){ x.bloques.forEach(function(b){ b.items.forEach(function(i){ var c=cant(i), t=c.f+c.r+c.d; tt.f+=c.f; tt.r+=c.r; tt.d+=c.d; tt.t+=t;
+        rows.push([T(x.lugar.nombre,XS.CELL_B),T(b.caja?b.caja.nombre:'Suelto'),T(i.nombre,XS.CELL_B),T(i.desc),T(i.uso),T(i.unidad||'unid.'),N(c.f),N(c.r,c.r?XS.WARNN:XS.NUM),N(c.d,c.d?XS.CRITN:XS.NUM),N(t,XS.TOTALNUM),T(i.act?fCorta(i.act):''),T(i.por)]); }); }); });
+      rows.push([T('TOTAL',XS.TOTAL),T('',XS.TOTAL),T('',XS.TOTAL),T('',XS.TOTAL),T('',XS.TOTAL),T('',XS.TOTAL),N(tt.f,XS.TOTALNUM),N(tt.r,XS.TOTALNUM),N(tt.d,XS.TOTALNUM),N(tt.t,XS.TOTALNUM),T('',XS.TOTAL),T('',XS.TOTAL)]);
+      var r2=[[{v:'RESUMEN POR LUGAR Y CAJA',s:XS.TITLE}],[{v:edificio()+' · al '+fLarga(hoy()),s:XS.SUBTITLE}],[''],[H('Lugar'),H('Caja o bloque'),H('Artículos'),H('Funcional'),H('En reparación'),H('Dañado'),H('Total')]];
+      A.forEach(function(x){ var its=[]; x.bloques.forEach(function(b){ var S=suma(b.items); its=its.concat(b.items);
+          r2.push([T(x.lugar.nombre),T(b.caja?b.caja.nombre:'Sueltos'),N(b.items.length),N(S.f),N(S.r),N(S.d,S.d?XS.CRITN:XS.NUM),N(S.t,XS.TOTALNUM)]); });
+        var SL=suma(its); r2.push([T('Total '+x.lugar.nombre,XS.TOTAL),T('',XS.TOTAL),N(its.length,XS.TOTALNUM),N(SL.f,XS.TOTALNUM),N(SL.r,XS.TOTALNUM),N(SL.d,XS.TOTALNUM),N(SL.t,XS.TOTALNUM)]); });
+      var blob=buildXlsx([{name:'Inventario',rows:rows,colWidths:[22,20,30,40,16,9,11,13,10,9,13,16],merges:['A1:L1','A2:L2']},{name:'Resumen',rows:r2,colWidths:[26,24,11,11,13,10,10],merges:['A1:G1','A2:G2']}]);
+      var url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download='Inventario '+edificio()+' '+hoy()+'.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+      toast('Excel descargado','success'); }catch(e){ toast('No se pudo generar el Excel: '+e.message,'error'); } }
+  window.lukaInventario={ pdf:function(o){ return pdfInventario(arbol(),Object.assign({titulo:'Inventario',desc:true,firmas:true},o||{})); }, etiquetas:function(){ return etiquetas(INV().cajas); }, excel:excel };
+
+  /* ---------- acceso en el menú, junto al Cronograma ---------- */
+  var IICO='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>';
+  function menu(){ var nav=document.querySelector('.sidebar-nav'); if(!nav) return; var it=$('nav-inventario'), g=$('nav-inv-g');
+    if(!it){ it=document.createElement('button'); it.type='button'; it.className='nav-item'; it.id='nav-inventario'; it.dataset.view='inventario'; it.innerHTML=IICO+' Inventario';
+      it.onclick=function(){ if(typeof switchView==='function') switchView('inventario'); try{ if(typeof closeSidebar==='function') closeSidebar(); }catch(e){} }; }
+    var cr=$('nav-cronograma');
+    if(cr&&cr.style.display!=='none'){ if(g) g.style.display='none'; if(cr.nextSibling!==it) cr.parentNode.insertBefore(it,cr.nextSibling); }
+    else { if(!g){ g=document.createElement('div'); g.className='nav-group-title'; g.id='nav-inv-g'; g.textContent='Organización'; }
+      g.style.display=''; var ref=$('nav-bramar-g');
+      if(it.previousSibling!==g||!it.parentNode){ if(ref){ nav.insertBefore(g,ref); nav.insertBefore(it,ref); } else { nav.appendChild(g); nav.appendChild(it); } } }
+    var v=$('view-inventario'); it.classList.toggle('active',!!(v&&v.style.display!=='none')); }
+  ubicar(); menu(); setInterval(menu,2000);
+})();
+</script>
+
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='1796686266095'; window.LUKA_BUILD=B;
+(function(){ var B='1796688654808'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
