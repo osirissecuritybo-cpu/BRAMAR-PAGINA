@@ -28181,7 +28181,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   };
   var CENTROS_BASE=['Administración general','Servicios básicos','Seguridad','Limpieza','Ascensores','Bombas y tanques','Cámaras CCTV','Iluminación','Refacciones','Piscina','Jardinería','Áreas sociales','Mantenimiento general'];
   /* reglas base: palabra clave + sentido del movimiento. Confianza moderada: siempre se confirman. */
-  var RB_VER='3';
+  var RB_VER='4';
   var R_BASE=[
     ['Expensas','ingreso','expensa|expensas|exp\\.|expens','Expensas','Expensas mensuales','',80],
     ['Recuperación de deuda','ingreso','deuda|mora|atrasad','Expensas','Recuperación de deudas','',65],
@@ -28214,6 +28214,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     ['Plomería','egreso','plomer|sanitari|cañeria|caneria|grifo|sumidero|desague|desagüe|inodoro|lavamanos','Instalaciones y obras','Instalaciones sanitarias','Mantenimiento general',60],
     ['Pintura','egreso','pintura|pintor','Instalaciones y obras','Pintura','Refacciones',65],
     ['Albañilería','egreso','albañil|albanil','Instalaciones y obras','Albañilería','Refacciones',65],
+    ['Refacciones','egreso','refaccion|remodelacion','Instalaciones y obras','Refacciones','Refacciones',65],
+    ['Gastos de oficina','egreso','articulos (para )?(la )?administracion|oficina|papeleria|utiles de escritorio|fotocopia|impresion','Gastos administrativos','Gastos administrativos','Administración general',65],
     ['Materiales','egreso','material|cemento|ferreteria|arena|ladrillo|ceramica','Materiales y equipos','Materiales de construcción','Refacciones',60],
     ['Herramientas','egreso','herramienta','Materiales y equipos','Herramientas','Mantenimiento general',65],
     ['Instalación CCTV','egreso','instalacion.*(camara|cctv|dvr|nvr)|(camara|cctv|dvr|nvr).*instalacion','Seguridad','Instalación de equipos CCTV','Cámaras CCTV',80],
@@ -28462,6 +28464,12 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.existentes=function(){ var S={}; D().movs.forEach(function(m){ if(!m.anulado) S[m.clave]=m.id; }); return S; };
 
   /* ---------------- motor de clasificación ---------------- */
+  /* palabras que dicen QUÉ es el movimiento (sin nombres ni palabras de trámite) */
+  var VACIAS=('pago pagos servicio servicios transaccion transacciones transferencia transf remitente beneficiario cuenta banco bancos codigo empresa digital banca ach '+
+    'qr via por para del los las con una uno sin referencia glosa de la el en y a mes octubre noviembre diciembre enero febrero marzo abril mayo junio julio agosto septiembre '+
+    'bga bcp bnb bme bec bisa ganadero mercantil credito nacional bolivia economico solidario cruz santa sol solnet cuentas').split(' ');
+  function palabrasClave(m){ return conceptoMov(m).replace(/[^a-z ]/g,' ').split(' ').filter(function(w){ return w.length>3&&VACIAS.indexOf(w)<0; }).filter(function(w,i,a){ return a.indexOf(w)===i; }); }
+  B.palabrasClave=function(m){ return palabrasClave(m); };
   function textoMov(m){ return norm([m.desc,m.glosa,m.contra].join(' ')); }
   /* descripción y glosa SIN el nombre de la persona (para que «Céspedes» no sea jardinería) */
   function conceptoMov(m){ var t=norm([m.desc,m.glosa].join(' ')), c=norm(m.contra); if(c.split(' ').length>=2) t=t.split(c).join(' '); /* solo nombres de personas; «Empresa: Cre» se conserva */ return t.replace(/\b(remitente|beneficiario|empresa)\s*:\s*[\d\-]*/g,' '); }
@@ -28520,22 +28528,39 @@ button.lkrp-b:hover{border-color:#1E4E86}
      · el depto escrito en la glosa + el importe + la fecha (del día anterior a 3 días después), o
      · el nombre del remitente (propietario, inquilino o ya asociado) + el importe + el mismo día o el siguiente.
      Un depósito por varios deptos se cruza con un recibo de cada uno si la suma da exacta. */
-  B.cruzarPago=function(m,usados){ if(m.tipo!=='ingreso') return null; var t=norm([m.desc,m.glosa].join(' ')).replace(/[^a-z0-9]/g,''), dd=B.detectarDeptos(m), imp=Math.abs(m.imp);
-    var P=B.pagosBanco(true).filter(function(x){ if(usados&&usados[x.p.id]) return false; var df=difDias(m,x.p); return df>=-3&&df<=10; });
-    var igual=P.filter(function(x){ return Math.abs((+x.p.monto||0)-imp)<0.01; }), banco=igual.filter(function(x){ return !x.ef; });
+  /* ¿lo depositó el titular de la cuenta? (en Limco, don Silver deposita el efectivo que se cobra en administración) */
+  B.esTitular=function(m){ var c=B.cuenta(m.cuenta); return !!(c&&c.titular&&m.contra&&B.mismoNombre(c.titular,m.contra)); };
+  /* Cruza un ingreso con los recibos de LUKA. Se confirma solo (auto) cuando coincide:
+     · el número de comprobante anotado en el recibo, o
+     · el depto escrito en la glosa + el importe + la fecha (del día anterior a 3 días después), o
+     · el nombre del remitente (propietario, inquilino o ya asociado) + el importe + el mismo día o el siguiente, o
+     · un recibo en EFECTIVO del depto escrito en la glosa, cobrado hasta 40 días antes y depositado por el titular de la cuenta.
+     Un depósito por varios deptos se cruza con un recibo de cada uno si la suma da exacta. */
+  B.cruzarPago=function(m,usados){ if(m.tipo!=='ingreso') return null; var t=norm([m.desc,m.glosa].join(' ')).replace(/[^a-z0-9]/g,''), dd=B.detectarDeptos(m), imp=Math.abs(m.imp), tit=B.esTitular(m);
+    var P=B.pagosBanco(true).filter(function(x){ if(usados&&usados[x.p.id]) return false; var df=difDias(m,x.p); return x.ef?(df>=-3&&df<=40):(df>=-3&&df<=10); });
+    var igual=P.filter(function(x){ return Math.abs((+x.p.monto||0)-imp)<0.01; }), banco=igual.filter(function(x){ return !x.ef&&difDias(m,x.p)<=10; });
     var fuerte=banco.filter(function(x){ var o=String(x.p.obs||'').replace(/\D/g,''); return o.length>=4&&t.indexOf(o)>=0; });
     if(fuerte.length===1) return {x:fuerte[0],conf:97,auto:true,por:'el número de comprobante «'+fuerte[0].p.obs+'» del recibo aparece en el banco'};
     var cerca=function(x,a,b){ var df=difDias(m,x.p); return df>=a&&df<=b; };
+    var efectivoDe=function(k){ return igual.filter(function(x){ return x.ef&&x.depto===k&&cerca(x,-1,40); }); };
     if(dd.length===1){ var C2=banco.filter(function(x){ return x.depto===dd[0]; });
       if(C2.length===1){ var ok=cerca(C2[0],-1,3); return {x:C2[0],conf:ok?95:85,auto:ok,por:'mismo depto ('+dd[0]+'), mismo importe y '+(difDias(m,C2[0].p)===0?'el mismo día':'fecha cercana ('+fCorta(String(C2[0].p.fecha).slice(0,10))+')')}; }
       if(C2.length>1) return null;
-      var E2=igual.filter(function(x){ return x.ef&&x.depto===dd[0]&&cerca(x,-1,3); }); if(E2.length===1) return {x:E2[0],conf:70,auto:false,efectivo:true,por:'mismo depto e importe, pero en LUKA está registrado como EFECTIVO (revisar el método de pago)'};
+      var E2=efectivoDe(dd[0]);
+      if(E2.length===1){ var fe=fCorta(String(E2[0].p.fecha).slice(0,10));
+        return tit?{x:E2[0],conf:94,auto:true,efectivo:true,por:'recibo en efectivo del '+fe+' (depto '+dd[0]+', mismo importe) depositado después por el titular de la cuenta'}
+                  :{x:E2[0],conf:70,auto:false,efectivo:true,por:'mismo depto e importe, pero en LUKA el recibo del '+fe+' dice EFECTIVO y no lo depositó el titular: revise el método de pago'}; }
       return null; }
-    if(dd.length>1){ var sel=[], bien=true; dd.forEach(function(k){ var c=P.filter(function(x){ return !x.ef&&x.depto===k&&cerca(x,-1,3); }); if(c.length===1) sel.push(c[0]); else bien=false; });
-      if(bien&&sel.length===dd.length&&Math.abs(sel.reduce(function(a,x){ return a+(+x.p.monto||0); },0)-imp)<0.01) return {multi:sel,x:sel[0],conf:93,auto:true,por:'un recibo de cada depto ('+dd.join(', ')+') y la suma da exacta'};
+    if(dd.length>1){ var sel=[], bien=true; dd.forEach(function(k){ var c=P.filter(function(x){ return x.depto===k&&(x.ef?(tit&&cerca(x,-1,40)):cerca(x,-1,3)); }); if(c.length===1) sel.push(c[0]); else bien=false; });
+      if(bien&&sel.length===dd.length&&Math.abs(sel.reduce(function(a,x){ return a+(+x.p.monto||0); },0)-imp)<0.01) return {multi:sel,x:sel[0],conf:93,auto:true,por:'un recibo de cada depto ('+dd.join(', ')+') y la suma da exacta'+(sel.some(function(x){ return x.ef; })?' (efectivo depositado por el titular)':'')};
       return null; }
     var dn=B.deptoPorNombre(m.contra); if(dn){ var C3=banco.filter(function(x){ return x.depto===dn.k; });
       if(C3.length===1){ var hoyok=cerca(C3[0],0,1); return {x:C3[0],conf:hoyok?92:80,auto:hoyok,por:'el remitente '+dn.por+' del depto '+dn.k+', mismo importe y '+(hoyok?'mismo día':'fecha cercana')}; } }
+    /* depósito del titular sin depto en la glosa: ¿qué recibos en efectivo pendientes suman exacto? (solo se sugiere) */
+    if(tit){ var E=P.filter(function(x){ return x.ef&&cerca(x,0,40)&&(+x.p.monto||0)<=imp+0.01; }).sort(function(a,b){ return (+b.p.monto)-(+a.p.monto); }).slice(0,40), sols=[], pasos=0;
+      (function dfs(i,suma,elegidos){ if(sols.length>1||++pasos>20000) return; if(Math.abs(suma-imp)<0.01){ sols.push(elegidos.slice()); return; } if(elegidos.length>=6||i>=E.length||suma>imp+0.01) return;
+        for(var j=i;j<E.length;j++){ elegidos.push(E[j]); dfs(j+1,suma+(+E[j].p.monto||0),elegidos); elegidos.pop(); if(sols.length>1) return; } })(0,0,[]);
+      if(sols.length===1&&pasos<=20000){ var S=sols[0]; return {multi:S,x:S[0],conf:72,auto:false,efectivo:true,por:'depósito del titular: los recibos en efectivo pendientes '+S.map(function(x){ return x.p.recibo_no+' ('+x.depto+')'; }).join(', ')+' suman exactamente '+num(imp)+' (verificar)'}; } }
     return null; };
   /* ---------- otras fuentes de LUKA ---------- */
   function fechaDe(x){ return String(x||'').slice(0,10); }
@@ -28592,11 +28617,13 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.titulo=titulo;
   B.sugerir=function(m,usados){ var b=D(), s={tipo:m.tipo,cat:'',sub:'',proyecto:'',centro:'',concepto:'',deptos:[],periodo:'',comprobante:'',pagoId:'',conf:0,expl:[],regla:'',ambiguo:false};
     var C=[];
-    b.reglas.slice().sort(function(a,c){ return (a.prio||50)-(c.prio||50); }).forEach(function(r){ if(B.cumpleRegla(r,m)) C.push({src:'regla',r:r,cat:r.set.cat,sub:r.set.sub,proyecto:r.set.proyecto||'',centro:r.set.centro||'',concepto:r.set.concepto||'',conf:r.conf||70,score:(r.conf||70)+(r.origen==='base'?0:15)-(r.prio||50)/10,
+    b.reglas.slice().sort(function(a,c){ return (a.prio||50)-(c.prio||50); }).forEach(function(r){ if(B.cumpleRegla(r,m)) C.push({src:'regla',r:r,base:(r.conds||[]).every(function(c){ return c.campo==='contra'||c.campo==='importe'; })?'nombre':'desc',cat:r.set.cat,sub:r.set.sub,proyecto:r.set.proyecto||'',centro:r.set.centro||'',concepto:r.set.concepto||'',conf:r.conf||70,score:(r.conf||70)+(r.origen==='base'?0:15)-(r.prio||50)/10,
       expl:(r.origen==='base'?'Palabra clave: ':'Regla «'+r.nombre+'»: ')+(r.conds||[]).map(B.descCond).join(r.todas===false?' o ':' y ')+(r.tipo?' (solo '+r.tipo+'s)':'')}); });
-    var cn=norm(m.contra); if(cn.length>=5){ var G={};
-      b.movs.forEach(function(o){ if(o===m||o.estado!=='clasificado'||o.tipo!==m.tipo||norm(o.contra)!==cn||!o.cat) return; var k=o.cat+'|'+o.sub+'|'+(o.proyecto||''); G[k]=G[k]||{n:0,o:o}; G[k].n++; });
-      var ks=Object.keys(G); if(ks.length===1){ var g=G[ks[0]]; C.push({src:'hist',cat:g.o.cat,sub:g.o.sub,proyecto:g.o.proyecto||'',centro:g.o.centro||'',concepto:'',conf:Math.min(95,72+g.n*8),score:Math.min(95,72+g.n*8)+5,expl:'Historial: «'+titulo(m.contra)+'» ya se clasificó '+g.n+(g.n===1?' vez':' veces')+' como '+g.o.cat+(g.o.sub?' / '+g.o.sub:'')}); }
+    /* historial del mismo remitente o beneficiario: solo si la glosa habla de lo mismo (una persona puede cobrar por cosas distintas) */
+    var cn=norm(m.contra), mis=palabrasClave(m); if(cn.length>=5){ var G={};
+      b.movs.forEach(function(o){ if(o===m||o.estado!=='clasificado'||o.tipo!==m.tipo||norm(o.contra)!==cn||!o.cat) return; var po=palabrasClave(o);
+        if(mis.length&&!mis.some(function(w){ return po.indexOf(w)>=0; })) return; var k=o.cat+'|'+o.sub+'|'+(o.proyecto||''); G[k]=G[k]||{n:0,o:o}; G[k].n++; });
+      var ks=Object.keys(G); if(ks.length===1){ var g=G[ks[0]], cf=Math.min(88,66+g.n*6); C.push({src:'hist',base:'nombre',cat:g.o.cat,sub:g.o.sub,proyecto:g.o.proyecto||'',centro:g.o.centro||'',concepto:'',conf:cf,score:cf,expl:'Historial: «'+titulo(m.contra)+'» ya se clasificó '+g.n+(g.n===1?' vez':' veces')+' como '+g.o.cat+(g.o.sub?' / '+g.o.sub:'')+(mis.length?' con una glosa parecida':'')}); }
       else if(ks.length>1) s.expl.push('Historial: «'+titulo(m.contra)+'» tiene clasificaciones distintas ('+ks.map(function(k){ return k.split('|')[1]||k.split('|')[0]; }).join(', ')+').'); }
     var cp=B.cruzarPago(m,usados);
     if(cp){ var LP=cp.multi||[cp.x], cc=catDePago(cp.x.p), dps=LP.map(function(x){ return x.depto; }), cq=conceptoDePago(LP,dps);
@@ -28608,6 +28635,13 @@ button.lkrp-b:hover{border-color:#1E4E86}
     /* importe igual a la expensa del condominio (o a varias expensas): en este edificio casi siempre es expensa */
     if(m.tipo==='ingreso'&&!cp&&!co){ var EX=B.expensas(), imp=Math.abs(m.imp), hit=null; Object.keys(EX).forEach(function(v){ v=+v; for(var q=1;q<=12;q++){ if(Math.abs(v*q-imp)<0.01){ if(!hit||q<hit.q||(q===hit.q&&EX[v]>EX[hit.v])) hit={v:v,q:q}; break; } } });
       if(hit){ var cf=hit.q===1?78:hit.q<=4?66:60; C.push({src:'monto',cat:'Expensas',sub:'Expensas mensuales',proyecto:'',centro:'',concepto:'',conf:cf,score:cf,expl:'Importe igual a '+(hit.q===1?'la expensa del condominio ('+num(hit.v)+')':hit.q+' expensas de '+num(hit.v))}); } }
+    /* la descripción y la glosa mandan: si dicen qué es, el nombre de la persona y su historial no pueden contradecirlas */
+    var hayDesc=C.some(function(c){ return c.base==='desc'; });
+    /* una regla que solo mira el nombre no se aplica si la glosa dice algo concreto (puede ser otra cosa) */
+    if(!hayDesc&&mis.length){ var porNom=C.filter(function(c){ return c.src==='regla'&&c.base==='nombre'; });
+      if(porNom.length){ C=C.filter(function(c){ return porNom.indexOf(c)<0; }); s.expl.push('La regla «'+porNom[0].r.nombre+'» se basa solo en el nombre y la glosa dice «'+mis.slice(0,3).join(', ')+'»: revise y clasifique a mano.'); } }
+    if(hayDesc){ var quit=C.filter(function(c){ return c.base==='nombre'&&!C.some(function(d){ return d.base==='desc'&&d.cat===c.cat&&(!d.sub||!c.sub||d.sub===c.sub); }); });
+      if(quit.length){ C=C.filter(function(c){ return quit.indexOf(c)<0; }); s.expl.push('No se usó '+(quit[0].src==='hist'?'el historial':'la regla «'+quit[0].r.nombre+'»')+' de «'+titulo(m.contra)+'» ('+quit[0].cat+(quit[0].sub?' / '+quit[0].sub:'')+') porque la descripción indica otra cosa.'); } }
     C.sort(function(a,c){ return c.score-a.score; });
     if(C.length){ var w=C[0], segundo=C.filter(function(x){ return x.cat!==w.cat; })[0];
       if(segundo&&w.src!=='pago'&&Math.abs(segundo.score-w.score)<8&&!(w.r&&w.r.origen!=='base')){
@@ -29167,8 +29201,12 @@ button.lkrp-b:hover{border-color:#1E4E86}
         var M=b.movs.filter(function(m){ return !m.anulado&&m.estado!=='clasificado'&&B.cumpleRegla(r,m); }); PANT.reglas($('lba-c'));
         if(M.length&&confirm(M.length+' movimientos por clasificar cumplen esta regla. ¿Actualizar su sugerencia ahora? (No se confirman solos.)')){ var us=B.usadosPagos(); M.forEach(function(m){ m.sug=B.sugerir(m,us); if(m.estado!=='observado') m.estado=m.sug.cat?'sugerido':'pendiente'; }); B.guardar('Sugerencias actualizadas'); } }; };
     pint(); }
-  B.nuevaReglaDesde=function(m){ var cond=m.contra?{campo:'contra',op:'igual',v:norm(m.contra)}:{campo:'desc',op:'contiene',v:norm(m.desc).split(' ').slice(0,4).join(' ')};
-    formRegla(null,{nombre:(m.sub||m.cat)+(m.contra?' · '+B.titulo(m.contra):''),activa:true,prio:10,tipo:m.tipo,todas:true,conds:[cond],set:{cat:m.cat,sub:m.sub,proyecto:m.proyecto||'',centro:m.centro||'',concepto:m.concepto||''},conf:95,usos:[],origen:'usuario'}); };
+  /* la regla nueva se basa en lo que dice la glosa; el nombre solo se agrega como condición extra */
+  B.nuevaReglaDesde=function(m){ var pk=B.palabrasClave(m), conds=[];
+    if(pk.length) conds.push({campo:'concepto',op:'regex',v:pk.slice(0,3).join('|')});
+    if(m.contra) conds.push({campo:'contra',op:'igual',v:norm(m.contra)});
+    if(!conds.length) conds.push({campo:'desc',op:'contiene',v:norm(m.desc).split(' ').slice(0,4).join(' ')});
+    formRegla(null,{nombre:(m.sub||m.cat)+(m.contra?' · '+B.titulo(m.contra):''),activa:true,prio:10,tipo:m.tipo,todas:true,conds:conds,set:{cat:m.cat,sub:m.sub,proyecto:m.proyecto||'',centro:m.centro||'',concepto:m.concepto||''},conf:95,usos:[],origen:'usuario'}); };
   function historial(r){ var f=$('g-f'), U=r.usos||[]; f.innerHTML='<div class="lba-card2"><h3>Historial de «'+esc(r.nombre)+'»</h3>'+(U.length?'<div class="lba-hist" style="max-height:320px">'+U.map(function(u){ var m=B.mov(u.mov); return '<div>'+fCorta(u.f.slice(0,10))+' · '+(u.acc==='aplicada'?'Aplicada con autorización':u.acc==='confirmada'?'Confirmada':'Sugerida')+' · '+fCorta(u.fecha)+' '+num(u.imp)+(m?' · '+esc((m.concepto||m.contra||m.desc||'').slice(0,50)):' · (movimiento eliminado)')+'</div>'; }).join('')+'</div>':'<p class="lba-mut">Todavía no se usó.</p>')+'<div class="lba-pie"><button type="button" class="btn" id="h-x">Cerrar</button></div></div>'; $('h-x').onclick=function(){ f.innerHTML=''; }; f.scrollIntoView({behavior:'smooth'}); }
   /* aplicar una regla a movimientos ya existentes: solo con vista previa y autorización */
   function aplicarExistentes(r){ var f=$('g-f'), b=B.D(), M=b.movs.filter(function(m){ return !m.anulado&&B.cumpleRegla(Object.assign({},r,{activa:true}),m); });
@@ -29207,11 +29245,17 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var sum=function(L,f){ return r2(L.reduce(function(s,x){ return s+f(x); },0)); };
     var tB1=sum(bConf,function(m){ return m.imp; }), tB2=sum(bSug,function(m){ return m.imp; });
     var rec=B.pagosBanco(true).filter(function(x){ var f=String(x.p.fecha).slice(0,10); return f>=ex.desde&&f<=ex.hasta; }), rBan=rec.filter(function(x){ return !x.ef; }), rEf=rec.filter(function(x){ return x.ef; });
-    var tRB=sum(rBan,function(x){ return +x.p.monto||0; }), tRE=sum(rEf,function(x){ return +x.p.monto||0; });
-    var difE=r2(tB1+tB2-tRB);
+    /* el efectivo que el titular deposita después también debe estar en el banco */
+    var enl={}; K.M.forEach(function(m){ var ids=m.pagoId||(m.sug&&m.sug.pagoId); if(ids) String(ids).split(',').forEach(function(id){ enl[id]=1; }); });
+    var usadosE={}; b.movs.forEach(function(m){ var ids=m.pagoId||(m.sug&&m.sug.pagoId); if(ids) String(ids).split(',').forEach(function(id){ usadosE[id]=1; }); });
+    var todos=B.pagosBanco(true), rEnl=todos.filter(function(x){ return enl[x.p.id]; }), rBanSin=rBan.filter(function(x){ return !usadosE[x.p.id]; }), rEfPen=rEf.filter(function(x){ return !usadosE[x.p.id]; });
+    var tEnl=sum(rEnl,function(x){ return +x.p.monto||0; }), tBanSin=sum(rBanSin,function(x){ return +x.p.monto||0; }), tREP=sum(rEfPen,function(x){ return +x.p.monto||0; });
+    var difE=r2(tB1+tB2-tEnl-tBanSin);
     var cmp='<div class="lba-cmp"><div><h4>En el banco</h4><div class="lba-cr"><span>Expensas confirmadas</span><b>'+num(tB1)+'</b><small>'+bConf.length+(bConf.length===1?' depósito':' depósitos')+'</small></div><div class="lba-cr"><span>Sugeridas como expensas</span><b>'+num(tB2)+'</b><small>'+bSug.length+(bSug.length===1?' depósito':' depósitos')+' sin confirmar</small></div><div class="lba-cr tot"><span>Total expensas en el banco</span><b>'+num(r2(tB1+tB2))+'</b><small></small></div></div>'+
-      '<div><h4>En LUKA (recibos)</h4><div class="lba-cr"><span>Pagados por QR, transferencia o depósito</span><b>'+num(tRB)+'</b><small>'+rBan.length+(rBan.length===1?' recibo':' recibos')+'</small></div><div class="lba-cr"><span>Pagados en efectivo</span><b>'+num(tRE)+'</b><small>'+rEf.length+(rEf.length===1?' recibo':' recibos')+' (no pasan por el banco)</small></div><div class="lba-cr tot"><span>Total que debería estar en el banco</span><b>'+num(tRB)+'</b><small></small></div></div></div>'+
-      '<div class="lba-cmpd'+(Math.abs(difE)<0.01?' ok':'')+'"><b>'+(Math.abs(difE)<0.01?'Coinciden: el banco y LUKA suman lo mismo en expensas':'Diferencia: '+(difE>0?'el banco tiene ':'LUKA tiene ')+money(Math.abs(difE))+' más')+'</b>'+(Math.abs(difE)>=0.01?'<span>'+(difE>0?'Depósitos de expensas que todavía no tienen recibo en LUKA, o pagos de varios meses registrados distinto.':'Recibos registrados como QR o transferencia que no aparecen en el banco (revise si en realidad fueron en efectivo o de otro periodo).')+' El detalle está abajo.</span>':'')+'</div>';
+      '<div><h4>En LUKA (recibos)</h4><div class="lba-cr"><span>Recibos enlazados a depósitos de este extracto</span><b>'+num(tEnl)+'</b><small>'+rEnl.length+(rEnl.length===1?' recibo':' recibos')+' (transferencia, QR o efectivo depositado después; también de meses anteriores)</small></div>'+
+        '<div class="lba-cr"><span>Recibos por QR o transferencia sin depósito</span><b>'+num(tBanSin)+'</b><small>'+rBanSin.length+(rBanSin.length===1?' recibo':' recibos')+' del periodo que no aparecen en el banco</small></div><div class="lba-cr tot"><span>Total que debería estar en el banco</span><b>'+num(r2(tEnl+tBanSin))+'</b><small></small></div>'+
+        '<div class="lba-cr"><span>Efectivo cobrado sin depositar todavía</span><b>'+num(tREP)+'</b><small>'+rEfPen.length+(rEfPen.length===1?' recibo':' recibos')+' del periodo; pueden depositarse el mes siguiente</small></div></div></div>'+
+      '<div class="lba-cmpd'+(Math.abs(difE)<0.01?' ok':'')+'"><b>'+(Math.abs(difE)<0.01?'Coinciden: el banco y LUKA suman lo mismo en expensas':'Diferencia: '+(difE>0?'el banco tiene ':'LUKA tiene ')+money(Math.abs(difE))+' más')+'</b>'+(Math.abs(difE)>=0.01?'<span>'+(difE>0?'Depósitos de expensas que todavía no tienen recibo en LUKA (regístrelos con «Registrar pago»), o pagos de varios meses registrados distinto.':'Recibos registrados como QR o transferencia que no aparecen en el banco (revise si en realidad fueron en efectivo o de otro periodo).')+' El detalle está abajo.</span>':'')+'</div>';
     var ingSinRec=K.M.filter(function(m){ return m.tipo==='ingreso'&&!m.comprobante&&!(m.sug&&(m.sug.pagoId||m.sug.ref))&&(m.cat==='Expensas'||(m.sug&&m.sug.cat==='Expensas')); });
     c.innerHTML='<div class="lba-bar1"><div class="lba-per"><span>Extracto</span><select id="k-ex">'+E.map(function(x){ return opt(x.id,fCorta(x.desde)+' al '+fCorta(x.hasta)+' · '+B.nombreCuenta(B.cuenta(x.cuenta)),ex.id); }).join('')+'</select></div><button type="button" class="btn" id="k-pdf">Conciliación en PDF</button></div>'+
       '<div class="lba-conc'+(ok?' ok':'')+'"><h3>'+(ok?'Conciliado: los movimientos cuadran con el extracto':'Revisar diferencias')+'</h3>'+
@@ -29387,7 +29431,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208160342'; window.LUKA_BUILD=B;
+(function(){ var B='20261208161735'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
