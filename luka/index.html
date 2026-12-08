@@ -27841,6 +27841,9 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba .lba-h-t>div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px}
 #lba .lba-h-t span{display:block;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#C3D2E4}
 #lba .lba-h-t b{display:block;font-size:24px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;color:#fff}
+#lba .lba-h-t.cinco{grid-template-columns:repeat(5,minmax(0,1fr))}
+#lba .lba-h-t .sal{background:rgba(255,255,255,.1)}
+#lba .lba-h-t.cinco b{font-size:21px}
 #lba .lba-h-t .res.sup{background:rgba(96,165,250,.16);border-color:rgba(147,197,253,.45)}
 #lba .lba-h-t .res.def{background:rgba(239,68,68,.16);border-color:rgba(252,165,165,.5)}
 #lba .lba-h-t .res.def b{color:#FECACA}
@@ -27862,7 +27865,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba .lba-h-g .r{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 #lba .lba-h-g .r.b{color:#BFDBFE} #lba .lba-h-g .r.m{color:#FCA5A5} #lba .lba-h-g .r.n{color:#7F93AD}
 #lba .lba-h-g .mm{font-size:11.5px;color:#A9BDD6;text-transform:capitalize}
-@media (max-width:900px){ #lba .lba-h-t{grid-template-columns:1fr 1fr} #lba .lba-h-t b{font-size:17px;white-space:nowrap} #lba .lba-h-t>div{padding:12px} #lba .lba-h-t span{font-size:10.5px} #lba .lba-hero{padding:16px 14px} #lba .lba-h-g .r{font-size:10.5px} }
+@media (max-width:1180px){ #lba .lba-h-t.cinco{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:900px){ #lba .lba-h-t,#lba .lba-h-t.cinco{grid-template-columns:1fr 1fr} #lba .lba-h-t.cinco>div:first-child{grid-column:1/-1} #lba .lba-h-t.cinco b{font-size:17px} #lba .lba-h-t b{font-size:17px;white-space:nowrap} #lba .lba-h-t>div{padding:12px} #lba .lba-h-t span{font-size:10.5px} #lba .lba-hero{padding:16px 14px} #lba .lba-h-g .r{font-size:10.5px} }
 
 #lba{max-width:1280px;margin:0 auto;color:#0B2440}
 #lba .lba-card{background:#fff;border:1px solid #E3EAF2;border-radius:16px;padding:20px 22px 28px}
@@ -27911,6 +27915,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba .lba-fil{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 #lba .lba-fil input[type=search]{flex:1 1 240px}
 #lba .lba-fil select{max-width:220px}
+#lba .lba-saldos{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #E3EAF2;border-radius:12px;padding:10px 14px;margin:0 0 10px;background:#fff}
+#lba .lba-saldos>div{min-width:120px}
+#lba .lba-saldos span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:#5B6B7F}
+#lba .lba-saldos b{display:block;font-size:17px;color:#0B2440;font-variant-numeric:tabular-nums}
+#lba .lba-saldos b.in{color:#1F4FD1}
+#lba .lba-saldos small{font-size:11.5px;color:#8A97A8}
+#lba .lba-saldos i{font-style:normal;font-size:18px;color:#8A97A8}
+@media (max-width:700px){ #lba .lba-saldos{display:grid;grid-template-columns:1fr 1fr} #lba .lba-saldos i{display:none} }
 #lba .lba-tot{font-size:13px;color:#5B6B7F;margin:4px 0 10px}
 #lba .lba-tot b{color:#0B2440}
 #lba .lba-tot b.in{color:#1F4FD1}
@@ -28630,9 +28642,9 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var graf='<div class="lba-h-g" aria-label="Ingresos y gastos de los últimos 6 meses">'+H.map(function(h){ var hi=h.i/mx*100, he=h.e/mx*100;
       return '<div class="col'+(h.k===k?' on':'')+'" title="'+mesTxt(h.k)+': ingresos '+num(h.i)+' · gastos '+num(h.e)+' · '+(h.d<0?'déficit ':'superávit ')+num(Math.abs(h.d))+'"><div class="bs"><i class="bi" style="height:'+hi.toFixed(1)+'%"></i><i class="be" style="height:'+he.toFixed(1)+'%"></i></div><span class="r '+(h.n?(h.d<0?'m':'b'):'n')+'">'+(h.n?(h.d<0?'−':'+')+Math.round(Math.abs(h.d)).toLocaleString('es-BO'):'–')+'</span><span class="mm">'+MC[+h.k.slice(5,7)-1]+'</span></div>'; }).join('')+'</div>';
     return '<section class="lba-hero"><div class="lba-h-top"><div><span class="lba-h-k">Resumen del mes</span><h3>'+B.titulo(mesTxt(k))+'</h3></div><div class="lba-h-nav"><button type="button" data-hm="'+(ms[idx+1]||'')+'"'+(ms[idx+1]?'':' disabled')+' aria-label="Mes anterior">‹</button><button type="button" data-hm="'+(ms[idx-1]||'')+'"'+(idx>0?'':' disabled')+' aria-label="Mes siguiente">›</button></div></div>'+
-      '<div class="lba-h-t"><div><span>Ingresos del mes</span><b>'+money(T.i)+'</b>'+varia(T.i,P.i,false)+'</div><div><span>Gastos del mes</span><b>'+money(T.e)+'</b>'+varia(T.e,P.e,true)+'</div>'+
+      '<div class="lba-h-t cinco"><div class="sal"><span>Saldo inicial del mes</span><b>'+(sd.ini==null?'–':money(sd.ini))+'</b><small class="v n">'+(varias?'Elija una cuenta para ver el saldo':'Con lo que empezó la cuenta en '+B.MES[+k.slice(5,7)-1])+'</small></div><div><span>Ingresos del mes</span><b>'+money(T.i)+'</b>'+varia(T.i,P.i,false)+'</div><div><span>Gastos del mes</span><b>'+money(T.e)+'</b>'+varia(T.e,P.e,true)+'</div>'+
       '<div class="res '+(deficit?'def':'sup')+'"><span>'+(deficit?'Déficit del mes':T.d?'Superávit del mes':'Resultado del mes')+'</span><b>'+(deficit?'−':T.d?'+':'')+money(Math.abs(T.d))+'</b><small class="v n">'+(T.i?(deficit?'Se gastó '+Math.round(T.e/T.i*100)+'% de lo que ingresó':'Se ahorró '+Math.round(T.d/T.i*100)+'% de lo que ingresó'):(T.e?'Sin ingresos en el mes':''))+'</small></div>'+
-      '<div><span>Saldo en el banco al cierre</span><b>'+(sd.fin==null?'–':money(sd.fin))+'</b><small class="v n">'+(varias?'Elija una cuenta para ver el saldo':sd.ini!=null?'Empezó el mes con '+money(sd.ini):'')+'</small></div></div>'+
+      '<div class="sal"><span>Saldo al cierre del mes</span><b>'+(sd.fin==null?'–':money(sd.fin))+'</b><small class="v n">'+(varias?'Elija una cuenta para ver el saldo':sd.ini!=null&&sd.fin!=null?(Math.abs(r2(sd.ini+T.i-T.e)-sd.fin)<0.01?'Saldo inicial + ingresos − gastos':'No cuadra por '+money(r2(sd.ini+T.i-T.e-sd.fin))):'')+'</small></div></div>'+
       '<div class="lba-h-gw"><div class="lba-h-ley"><span><i class="bi"></i>Ingresos</span><span><i class="be"></i>Gastos</span><span>Abajo: superávit (+) o déficit (−)</span></div>'+graf+'</div></section>'; }
   PANT.resumen=function(c){ var b=B.D();
     if(!b.movs.length){ c.innerHTML='<div class="lba-empty"><b>Todavía no hay movimientos</b>Importe el primer extracto del banco (PDF, Excel o CSV). LUKA lee cada movimiento, comprueba los saldos y sugiere la clasificación.<br><button type="button" class="btn primary" id="lba-go-imp">Importar extracto</button></div>'; $('lba-go-imp').onclick=function(){ S.tab='importar'; pintar(); }; return; }
@@ -28697,7 +28709,10 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if(box.dataset.pend) base=base.filter(function(m){ return m.estado!=='clasificado'; });
     var L=ordenar(filtrar(base)); VISIBLES=L;
     var ti=r2(L.filter(function(m){ return m.imp>0; }).reduce(function(s,m){ return s+m.imp; },0)), te=r2(L.filter(function(m){ return m.imp<0; }).reduce(function(s,m){ return s-m.imp; },0));
-    $('lba-tot').innerHTML='<b>'+L.length+'</b> movimientos · ingresos <b class="in">'+money(ti)+'</b> · egresos <b>'+money(te)+'</b>';
+    var todosPer=box.dataset.pend?[]:movsPeriodo(), varias=B.D().cuentas.length>1&&!S.f.cuenta, sdp=varias||!todosPer.length?null:saldos(todosPer), hayFiltro=Object.keys(S.f).some(function(k){ return k!=='cuenta'&&S.f[k]; });
+    var tiP=r2(todosPer.filter(function(m){ return m.imp>0; }).reduce(function(s,m){ return s+m.imp; },0)), teP=r2(todosPer.filter(function(m){ return m.imp<0; }).reduce(function(s,m){ return s-m.imp; },0));
+    $('lba-tot').innerHTML=(sdp&&sdp.ini!=null&&!box.dataset.tipo?'<div class="lba-saldos"><div><span>Saldo inicial</span><b>'+money(sdp.ini)+'</b><small>'+fCorta(todosPer.slice().sort(orden)[0].fecha)+'</small></div><i>+</i><div><span>Ingresos</span><b class="in">'+money(tiP)+'</b></div><i>−</i><div><span>Egresos</span><b>'+money(teP)+'</b></div><i>=</i><div><span>Saldo final</span><b>'+(sdp.fin==null?'–':money(sdp.fin))+'</b><small>'+fCorta(todosPer.slice().sort(orden).pop().fecha)+'</small></div></div>'+(hayFiltro?'<p class="lba-mut" style="margin:0 0 6px">Los saldos son de toda la cuenta en el periodo; la lista de abajo está filtrada.</p>':''):(varias&&!box.dataset.pend?'<p class="lba-mut" style="margin:0 0 6px">Hay varias cuentas: elija una para ver su saldo inicial y final.</p>':''))+
+      '<b>'+L.length+'</b> movimientos · ingresos <b class="in">'+money(ti)+'</b> · egresos <b>'+money(te)+'</b>';
     if(!L.length){ box.classList.remove('dos'); box.innerHTML='<div class="lba-empty"><b>Nada con estos filtros</b>Cambie el periodo o limpie los filtros.</div>'; masivo(); return; }
     /* sin filtro de tipo: dos bloques, ingresos a un lado y egresos al otro */
     if(!box.dataset.tipo&&!S.f.tipo){ box.classList.add('dos');
@@ -29242,7 +29257,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208153917'; window.LUKA_BUILD=B;
+(function(){ var B='20261208154228'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
