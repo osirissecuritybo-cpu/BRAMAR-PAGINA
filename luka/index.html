@@ -28194,17 +28194,33 @@ button.lkrp-b:hover{border-color:#1E4E86}
 
   /* ---------------- PDF → líneas con posición ---------------- */
   /* cada palabra conserva su x para poder reconocer columnas (débito, crédito, saldo, glosa…) */
-  function palabrasDeItems(items){ var W=[]; items.forEach(function(it){ var s=it.s, parts=s.split(/(\s+)/), cw=it.w/(s.length||1), x=it.x;
-      parts.forEach(function(p){ if(p.trim()) W.push({s:p,x:x,x2:x+p.length*cw}); x+=p.length*cw; }); }); return W; }
+  function palabrasDeItems(items){ var W=[], cur=null;
+    items.forEach(function(it){ var s=it.s, cw=it.w/(s.length||1)||4;
+      /* si el trozo empieza pegado al anterior (sin espacio entre medio), es la misma palabra */
+      var pegado=cur&&!/^\s/.test(s)&&(it.x-cur.x2)<Math.max(0.8,cw*0.28);
+      var x=it.x, parts=s.split(/(\s+)/);
+      parts.forEach(function(p,i){ if(!p) return; if(/^\s+$/.test(p)){ cur=null; x+=p.length*cw; return; }
+        if(i===0&&pegado&&cur){ cur.s+=p; cur.x2=x+p.length*cw; }
+        else { cur={s:p,x:x,x2:x+p.length*cw}; W.push(cur); }
+        x+=p.length*cw; });
+      if(/\s$/.test(s)) cur=null; });
+    return W; }
   function agrupar(items,page){ items.sort(function(a,b){ return b.y-a.y||a.x-b.x; }); var L=[], cur=null;
     items.forEach(function(it){ if(!cur||Math.abs(cur.y-it.y)>Math.max(2.5,it.h*0.45)){ cur={page:page,y:it.y,items:[]}; L.push(cur); } cur.items.push(it); });
     L.forEach(function(l){ l.items.sort(function(a,b){ return a.x-b.x; }); l.w=palabrasDeItems(l.items); l.t=l.w.map(function(w){ return w.s; }).join(' '); });
     return L; }
-  B.leerPDF=function(buf,progreso){ return window.ensurePdfLib().then(function(){ return pdfjsLib.getDocument({data:buf.slice(0)}).promise; }).then(function(pdf){
+  function pausa(){ return new Promise(function(r){ setTimeout(r,0); }); }
+  B.pausa=pausa;
+  B.leerPDF=function(buf,progreso){ return window.ensurePdfLib().then(function(){ if(progreso) progreso('Abriendo el PDF…');
+      var task=pdfjsLib.getDocument({data:buf.slice(0)}), intentos=0;
+      task.onPassword=function(update,reason){ intentos++; var pw=window.prompt(intentos>1||reason===2?'Contraseña incorrecta. Escriba la contraseña del PDF del banco (o Cancelar):':'Este extracto está protegido con contraseña (muchos bancos usan el CI del titular). Escríbala para abrirlo:');
+        if(pw==null){ task.destroy(); } else update(pw); };
+      var guardia=new Promise(function(res,rej){ setTimeout(function(){ rej(new Error('el PDF tardó demasiado en abrirse. Revise su conexión o pruebe con el Excel del banco.')); },90000); });
+      return Promise.race([task.promise,guardia]).catch(function(e){ if(/destroy|password/i.test(String(e&&(e.name+e.message)))) throw new Error('el PDF está protegido y no se escribió la contraseña'); throw e; }); }).then(function(pdf){
       var pages=[], chars=0, p=Promise.resolve();
       for(var i=1;i<=pdf.numPages;i++)(function(i){ p=p.then(function(){ if(progreso) progreso('Leyendo página '+i+' de '+pdf.numPages); return pdf.getPage(i); }).then(function(pg){ return pg.getTextContent().then(function(c){
           var its=c.items.filter(function(it){ return it.str&&it.str.trim(); }).map(function(it){ chars+=it.str.length; return {s:it.str,x:it.transform[4],y:it.transform[5],w:it.width||it.str.length*4,h:Math.abs(it.transform[3])||8}; });
-          pages.push(agrupar(its,i)); }); }); })(i);
+          pages.push(agrupar(its,i)); }); }).then(pausa); })(i);
       return p.then(function(){ return {pdf:pdf,pages:pages,chars:chars,n:pdf.numPages}; }); }); };
   /* OCR para extractos escaneados (Tesseract, español) */
   B.leerOCR=function(pdf,progreso){ var url='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
@@ -28249,13 +28265,15 @@ button.lkrp-b:hover{border-color:#1E4E86}
       else if(/total\s+(creditos|abonos|depositos|ingresos)/.test(nt)) M.totCred=Math.abs(v); });
     return M; }
   /* líneas repetidas en varias páginas (encabezados y pies del banco) no son parte de ningún movimiento */
-  function repetidas(pages){ var c={}; if(pages.length<2) return {}; pages.forEach(function(P){ var s={}; P.forEach(function(l){ var k=norm(l.t).replace(/\d+/g,'#'); if(!s[k]){ s[k]=1; c[k]=(c[k]||0)+1; } }); });
+  /* clave de encabezado o pie: mismo texto en la misma altura de la página */
+  function claveRep(l){ return Math.round(l.y/6)+'|'+norm(l.t).replace(/\d+/g,'#'); }
+  function repetidas(pages){ var c={}; if(pages.length<2) return {}; pages.forEach(function(P){ var s={}; P.forEach(function(l){ var k=claveRep(l); if(!s[k]){ s[k]=1; c[k]=(c[k]||0)+1; } }); });
     var R={}; Object.keys(c).forEach(function(k){ if(c[k]>=Math.max(2,pages.length*0.6)) R[k]=1; }); return R; }
   B.interpretar=function(L){ var pages=L.pages, M=meta(pages), anio=(M.desde||M.hasta||hoy()).slice(0,4)*1, REP=repetidas(pages), cols=null, rows=[], cur=null;
     pages.forEach(function(P){ P.forEach(function(l){
       if(esCabecera(l)){ var c=columnas(l); if(c.filter(function(x){ return /deb|cred|imp|saldo/.test(x.k); }).length) cols=c; cur=null; return; }
-      if(REP[norm(l.t).replace(/\d+/g,'#')]) return;
       var fi=fechaInicio(l,anio);
+      if(!fi&&REP[claveRep(l)]) return; /* los movimientos nunca se descartan por repetirse */
       if(!fi||esResumen(l.w.slice(fi.n).map(function(w){ return w.s; }).join(' '))){
         if(cur&&!esResumen(l.t)&&l.page===cur.page&&cur.y-l.y<40){ cur.extra.push(l); cur.y=l.y; } else if(cur&&l.page!==cur.page&&!esResumen(l.t)&&!fi){ cur.extra.push(l); }
         return; }
@@ -28706,14 +28724,15 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function procesar(file,cta){ var ext=(file.name.split('.').pop()||'').toLowerCase(); estado('Leyendo '+file.name+'…');
     file.arrayBuffer().then(function(buf){ return B.sha(buf).then(function(h){ return {buf:buf,hash:h}; }); }).then(function(F){
       var previo=B.D().extractos.filter(function(x){ return F.hash&&x.hash===F.hash; })[0];
-      if(ext==='pdf') return B.leerPDF(F.buf,estado).then(function(L){ var r=B.interpretar(L);
+      if(ext==='pdf') return B.leerPDF(F.buf,estado).then(function(L){ estado('Reconociendo los movimientos…'); return B.pausa().then(function(){ return L; }); }).then(function(L){ var r=B.interpretar(L); if(r.filas.length>3000) throw new Error('se reconocieron '+r.filas.length+' líneas: el formato no se entendió bien');
           S.imp={archivo:file.name,file:file,hash:F.hash,previo:previo,cta:cta,tipo:'pdf',pdf:L.pdf,meta:r.meta,filas:r.filas,cols:r.cols,poco:L.chars<60*L.n||!r.filas.length}; prepararFilas(); pintar(); });
       return B.leerTabla(file).then(function(T){ var r=B.tablaAFilas(T); S.imp={archivo:file.name,file:file,hash:F.hash,previo:previo,cta:cta,tipo:'tabla',tabla:T,meta:r.meta,filas:r.filas}; prepararFilas(); pintar(); });
-    }).catch(function(e){ var m=$('i-msg'); if(m){ m.style.color='#B42318'; m.textContent='No se pudo leer el archivo: '+(e.message||e); } }); }
+    }).catch(function(e){ try{ console.error('[LUKA banco]',e); }catch(_){} var m=$('i-msg'); if(m){ m.style.color='#B42318'; m.textContent='No se pudo leer el archivo: '+(e&&e.message||e); } }); }
   function prepararFilas(){ var I=S.imp, ex=B.existentes(), M=I.meta, cta=I.cta||cuentaDetectada(M), vistos={};
     I.ctaDet=cta; I.filas.forEach(function(o,i){ o.incl=true; o.i=i; var k=B.clave(cta,o); o.dup=ex[k]?'Ya importado':''; if(vistos[k]){ o.dup='Repetido en este archivo'; } vistos[k]=1; if(o.dup==='Ya importado') o.incl=false; }); }
   function cuentaDetectada(M){ var b=B.D(), num=(M.cuenta||'').replace(/\D/g,''); var c=b.cuentas.filter(function(x){ return num&&(x.numero||'').replace(/\D/g,'')===num; })[0]; return c?c.id:''; }
-  function revisar(c){ var I=S.imp, M=I.meta, F=I.filas, b=B.D(), inc=F.filter(function(o){ return o.incl; });
+  function revisar(c){ try{ revisar2(c); }catch(e){ try{ console.error('[LUKA banco]',e); }catch(_){} c.innerHTML='<div class="lba-empty"><b>No se pudo mostrar la revisión</b>'+esc(e.message||e)+'<br><button type="button" class="btn" id="r-x2">Volver</button></div>'; $('r-x2').onclick=function(){ S.imp=null; pintar(); }; } }
+  function revisar2(c){ var I=S.imp, M=I.meta, F=I.filas, b=B.D(), inc=F.filter(function(o){ return o.incl; });
     var ti=r2(inc.filter(function(o){ return o.imp>0; }).reduce(function(s,o){ return s+o.imp; },0)), te=r2(inc.filter(function(o){ return o.imp<0; }).reduce(function(s,o){ return s-o.imp; },0));
     var si=M.saldoIni!=null?M.saldoIni:M.saldoIniCalc, calc=si!=null?r2(si+ti-te):null, ultimo=F.filter(function(o){ return o.saldo!=null; }).pop(), sf=M.saldoFin!=null?M.saldoFin:(ultimo?ultimo.saldo:null);
     var malos=F.filter(function(o){ return o.ok===false||(o.avisos&&o.avisos.length&&o.ok!==true); }).length, dups=F.filter(function(o){ return o.dup; }).length;
@@ -29083,7 +29102,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208143101'; window.LUKA_BUILD=B;
+(function(){ var B='20261208143649'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
