@@ -28779,6 +28779,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var cuadra=calc!=null&&sf!=null&&Math.abs(calc-sf)<0.011;
     var ctaSel='<select id="r-cta">'+opt('','Nueva cuenta con estos datos',I.ctaDet)+b.cuentas.map(function(x){ return opt(x.id,nombreCuenta(x),I.ctaDet); }).join('')+'</select>';
     c.innerHTML='<div class="lba-card2"><div class="lba-rh"><div><h3>Revisar antes de importar</h3><p class="lba-mut">'+esc(I.archivo)+' · '+F.length+' movimientos leídos'+(I.tipo==='pdf'?(I.ocr?' con OCR':'')+(I.cols?' · columnas reconocidas':' · columnas deducidas por el saldo'):'')+'</p></div><button type="button" class="btn" id="r-x">Cancelar</button></div>'+
+      (function(){ var cx=I.ctaDet&&B.cuenta(I.ctaDet); return cx&&M.banco&&cx.banco!==M.banco?'<p class="lba-aviso">La cuenta '+esc(cx.numero||'')+' estaba guardada como «'+esc(cx.banco)+'». Al importar se corrige a «'+esc(M.banco)+'».</p>':''; })()+
       (I.previo?'<p class="lba-aviso fuerte">Este mismo archivo ya se importó el '+fCorta(I.previo.importado.slice(0,10))+'. Los movimientos repetidos quedan desmarcados.</p>':'')+
       (I.poco&&I.tipo==='pdf'&&!I.ocr?'<p class="lba-aviso fuerte">El PDF casi no tiene texto (parece escaneado) o no se reconocieron movimientos. <button type="button" class="btn" id="r-ocr">Leer con OCR</button> (tarda un poco por página)</p>':'')+
       (I.tipo==='tabla'?mapeoHTML():'')+
@@ -28812,6 +28813,9 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function importar(){ var I=S.imp, M=I.meta, b=B.D(), inc=I.filas.filter(function(o){ return o.incl; }); if(!inc.length) return;
     if(!M.desde||!M.hasta) return B.toast('Indique el periodo del extracto (desde y hasta).','error');
     var cta=I.ctaDet?B.cuenta(I.ctaDet):null;
+    /* la cuenta toma el banco y el titular que se confirmaron en la revisión (corrige nombres guardados con error) */
+    if(cta&&M.banco&&cta.banco!==M.banco){ B.log('Cuenta '+(cta.numero||'')+': banco corregido de «'+cta.banco+'» a «'+M.banco+'»'); cta.banco=M.banco; }
+    if(cta&&M.titular&&!cta.titular) cta.titular=M.titular;
     if(!cta){ cta={id:B.nid('k'),banco:M.banco||'Banco',numero:M.cuenta||'',moneda:M.moneda||'Bs',titular:M.titular||'',creada:new Date().toISOString()}; b.cuentas.push(cta); }
     var ex={id:B.nid('e'),cuenta:cta.id,archivo:I.archivo,hash:I.hash||'',tipo:I.tipo,ocr:!!I.ocr,desde:M.desde,hasta:M.hasta,saldoIni:M.saldoIni!=null?M.saldoIni:(M.saldoIniCalc!=null?M.saldoIniCalc:null),saldoIniLeido:M.saldoIni!=null,saldoFin:M.saldoFin,totDeb:M.totDeb,totCred:M.totCred,importado:new Date().toISOString(),por:B.quien(),n:inc.length,corregidos:inc.filter(function(o){ return o.corregido; }).length};
     var ex0=B.existentes(), us=usadosPagos(), base=b.movs.length?Math.max.apply(null,b.movs.map(function(m){ return m.orden||0; })):0;
@@ -29142,7 +29146,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208145627'; window.LUKA_BUILD=B;
+(function(){ var B='20261208145833'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
