@@ -28170,7 +28170,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
       ['Servicios básicos',['Electricidad (CRE)','Agua','Internet y telefonía']],
       ['Personal y servicios',['Administración','Guardias de seguridad','Limpieza','Conserjería']],
       ['Mantenimiento',['Mantenimiento de ascensores','Mantenimiento de bombas','Mantenimiento de tanques','Mantenimiento de piscina','Jardinería']],
-      ['Instalaciones y obras',['Instalaciones eléctricas','Instalaciones sanitarias','Albañilería','Pintura','Refacciones']],
+      ['Electricidad e iluminación',['Focos y luminarias','Instalaciones eléctricas','Materiales eléctricos','Mantenimiento eléctrico']],
+      ['Instalaciones y obras',['Instalaciones sanitarias','Albañilería','Pintura','Refacciones']],
       ['Materiales y equipos',['Materiales de construcción','Herramientas','Artículos de limpieza','Equipamiento']],
       ['Seguridad',['Sistemas de seguridad y CCTV','Instalación de equipos CCTV']],
       ['Transporte',['Transporte','Combustible']],
@@ -28181,7 +28182,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   };
   var CENTROS_BASE=['Administración general','Servicios básicos','Seguridad','Limpieza','Ascensores','Bombas y tanques','Cámaras CCTV','Iluminación','Refacciones','Piscina','Jardinería','Áreas sociales','Mantenimiento general'];
   /* reglas base: palabra clave + sentido del movimiento. Confianza moderada: siempre se confirman. */
-  var RB_VER='4';
+  var RB_VER='5';
   var R_BASE=[
     ['Expensas','ingreso','expensa|expensas|exp\\.|expens','Expensas','Expensas mensuales','',80],
     ['Recuperación de deuda','ingreso','deuda|mora|atrasad','Expensas','Recuperación de deudas','',65],
@@ -28210,7 +28211,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     ['Flotadores y tanques','egreso','flotador|tanque|cisterna','Mantenimiento','Mantenimiento de tanques','Bombas y tanques',70],
     ['Piscina','egreso','piscina|cloro','Mantenimiento','Mantenimiento de piscina','Piscina',70],
     ['Jardinería','egreso','jardin|poda|\\bcesped\\b','Mantenimiento','Jardinería','Jardinería',70],
-    ['Electricidad (obras)','egreso','electricista|cable|breaker|tablero|luminaria|foco|reflector|panel led|panel \\d+x\\d+|\\bled\\b|\\d+\\s?w\\b|tomacorriente|interruptor','Instalaciones y obras','Instalaciones eléctricas','Iluminación',60],
+    ['Focos e iluminación','egreso','foco|luminaria|reflector|panel led|panel \\d+x\\d+|\\bled\\b|\\d+\\s?w\\b|lampara|iluminacion|choclito|bombilla','Electricidad e iluminación','Focos y luminarias','Iluminación',75],
+    ['Instalación eléctrica','egreso','electricista|electric[oa]s?\\b|cable|breaker|tablero|tomacorriente|interruptor|enchufe|cableado','Electricidad e iluminación','Instalaciones eléctricas','Iluminación',70],
     ['Plomería','egreso','plomer|sanitari|cañeria|caneria|grifo|sumidero|desague|desagüe|inodoro|lavamanos','Instalaciones y obras','Instalaciones sanitarias','Mantenimiento general',60],
     ['Pintura','egreso','pintura|pintor','Instalaciones y obras','Pintura','Refacciones',65],
     ['Albañilería','egreso','albañil|albanil','Instalaciones y obras','Albañilería','Refacciones',65],
@@ -28234,7 +28236,11 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if(!Array.isArray(b.cuentas)) b.cuentas=[];
     if(!Array.isArray(b.extractos)) b.extractos=[];
     if(!Array.isArray(b.movs)) b.movs=[];
-    if(!b.cats){ b.cats={}; ['ingreso','egreso'].forEach(function(t){ b.cats[t]=CATS_BASE[t].map(function(c){ return {n:c[0],subs:c[1].slice()}; }); }); }
+    if(!b.cats){ b.cats={}; ['ingreso','egreso'].forEach(function(t){ b.cats[t]=CATS_BASE[t].map(function(c){ return {n:c[0],subs:c[1].slice()}; }); }); b.catsVer=2; }
+    if((b.catsVer||1)<2){ /* electricidad e iluminación como categoría aparte */
+      var E=b.cats.egreso||(b.cats.egreso=[]); if(!E.some(function(c){ return c.n==='Electricidad e iluminación'; })){ var ix=E.map(function(c){ return c.n; }).indexOf('Mantenimiento'); E.splice(ix<0?E.length:ix+1,0,{n:'Electricidad e iluminación',subs:['Focos y luminarias','Instalaciones eléctricas','Materiales eléctricos','Mantenimiento eléctrico']}); }
+      var io=E.filter(function(c){ return c.n==='Instalaciones y obras'; })[0]; if(io&&!(b.movs||[]).some(function(m){ return m.cat==='Instalaciones y obras'&&m.sub==='Instalaciones eléctricas'; })) io.subs=io.subs.filter(function(x){ return x!=='Instalaciones eléctricas'; });
+      b.catsVer=2; }
     if(!Array.isArray(b.centros)) b.centros=CENTROS_BASE.slice();
     if(!Array.isArray(b.proyectos)) b.proyectos=[];
     if(!Array.isArray(b.reglas)) b.reglas=[];
@@ -28256,6 +28262,10 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.mov=function(id){ return D().movs.filter(function(m){ return m.id===id; })[0]; };
   B.proyecto=function(id){ return D().proyectos.filter(function(p){ return p.id===id; })[0]; };
   B.subsDe=function(tipo,cat){ var c=(D().cats[tipo]||[]).filter(function(x){ return x.n===cat; })[0]; return c?c.subs:[]; };
+  /* categorías y subcategorías nuevas escritas a mano: quedan en el catálogo */
+  B.agregarCat=function(tipo,n){ n=String(n||'').trim(); if(!n) return ''; var L=D().cats[tipo]||(D().cats[tipo]=[]), ex=L.filter(function(c){ return norm(c.n)===norm(n); })[0]; if(ex) return ex.n; L.push({n:n,subs:[]}); B.log('Agregó la categoría «'+n+'» ('+tipo+'s)'); return n; };
+  B.agregarSub=function(tipo,cat,n){ n=String(n||'').trim(); if(!n||!cat) return ''; var c=(D().cats[tipo]||[]).filter(function(x){ return x.n===cat; })[0]; if(!c){ B.agregarCat(tipo,cat); c=(D().cats[tipo]||[]).filter(function(x){ return x.n===cat; })[0]; }
+    var ex=c.subs.filter(function(x){ return norm(x)===norm(n); })[0]; if(ex) return ex; c.subs.push(n); B.log('Agregó la subcategoría «'+n+'» en '+cat); return n; };
   B.catsDe=function(tipo){ return (D().cats[tipo]||[]).map(function(c){ return c.n; }); };
 
   /* catálogo de departamentos de LUKA (con bloque y nombres conocidos) */
@@ -28907,12 +28917,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function masivo(){ var bar=$('lba-mas-bar'); if(!bar) return; var ids=Object.keys(S.sel).filter(function(id){ return B.mov(id); }); if(!ids.length){ bar.innerHTML=''; return; }
     var b=B.D(), tipos={}; ids.forEach(function(id){ tipos[B.mov(id).tipo]=1; }); var tp=Object.keys(tipos).length===1?Object.keys(tipos)[0]:'';
     bar.innerHTML='<div class="lba-masivo"><b>'+ids.length+' seleccionados</b>'+
-      (tp?'<select id="lba-mc"><option value="">Categoría…</option>'+B.catsDe(tp).map(function(x){ return opt(x,x,''); }).join('')+'</select><select id="lba-ms" disabled><option value="">Subcategoría…</option></select>':'<span class="lba-mut">Para cambiar la categoría elija solo ingresos o solo egresos.</span>')+
+      (tp?'<select id="lba-mc"><option value="">Categoría…</option>'+B.catsDe(tp).map(function(x){ return opt(x,x,''); }).join('')+'<option value="+">Escribir otra…</option>'+'</select><select id="lba-ms" disabled><option value="">Subcategoría…</option></select>':'<span class="lba-mut">Para cambiar la categoría elija solo ingresos o solo egresos.</span>')+
       '<select id="lba-mp"><option value="">Proyecto…</option>'+opt('-','Quitar proyecto','')+b.proyectos.map(function(p){ return opt(p.id,p.nombre,''); }).join('')+'</select>'+
       '<select id="lba-mcc"><option value="">Centro de costo…</option>'+b.centros.map(function(x){ return opt(x,x,''); }).join('')+'</select>'+
       '<select id="lba-me"><option value="">Estado…</option>'+opt('clasificado','Clasificado','')+opt('observado','Observado','')+opt('pendiente','Pendiente','')+'</select>'+
       '<button type="button" class="btn" id="lba-msug">Confirmar sugerencias</button><button type="button" class="btn primary" id="lba-mok">Aplicar</button><button type="button" class="btn" id="lba-mx">Quitar selección</button></div>';
-    if($('lba-mc')) $('lba-mc').onchange=function(){ var s=$('lba-ms'), subs=B.subsDe(tp,this.value); s.disabled=!this.value; s.innerHTML='<option value="">Subcategoría…</option>'+subs.map(function(x){ return opt(x,x,''); }).join(''); };
+    var rSubs=function(sel){ var s=$('lba-ms'), c=$('lba-mc').value, L=B.subsDe(tp,c); s.disabled=!c; s.innerHTML='<option value="">Subcategoría…</option>'+L.map(function(x){ return opt(x,x,sel||''); }).join('')+(c?'<option value="+">Escribir otra…</option>':''); };
+    if($('lba-mc')) $('lba-mc').onchange=function(){ if(this.value==='+'){ var n=prompt('¿Qué categoría es? Escríbala (queda guardada):'), c=n?B.agregarCat(tp,n):''; this.innerHTML='<option value="">Categoría…</option>'+B.catsDe(tp).map(function(x){ return opt(x,x,c); }).join('')+'<option value="+">Escribir otra…</option>'; if(c) B.guardar(); } rSubs(''); };
+    if($('lba-ms')) $('lba-ms').onchange=function(){ if(this.value!=='+') return; var n=prompt('¿Qué es? Escriba la subcategoría (queda guardada):'), v=n?B.agregarSub(tp,$('lba-mc').value,n):''; rSubs(v); if(v) B.guardar(); };
     $('lba-mx').onclick=function(){ S.sel={}; lista(); };
     $('lba-msug').onclick=function(){ var A=ids.map(B.mov).filter(function(m){ return m.estado!=='clasificado'&&m.sug&&m.sug.cat; }); if(!A.length) return B.toast('Ninguno de los seleccionados tiene sugerencia por confirmar.','info');
       if(!confirm('¿Confirmar la sugerencia de '+A.length+' movimientos?')) return; A.forEach(function(m){ aplicarSug(m,'Sugerencia confirmada en bloque'); }); S.sel={}; B.guardar(A.length+' movimientos clasificados'); pintar(); };
@@ -28942,7 +28954,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
         '<label class="full">Concepto administrativo<input id="d-con" maxlength="160" value="'+esc(m.concepto||'')+'" placeholder="Ej.: Instalación de gabinete DVR y gestión de cables"></label>'+
         '<label>Tipo<select id="d-tipo">'+opt('ingreso','Ingreso',m.tipo)+opt('egreso','Egreso',m.tipo)+'</select></label>'+
         '<label>Estado<select id="d-est">'+Object.keys(B.ESTADOS).map(function(k){ return opt(k,B.ESTADOS[k],m.estado); }).join('')+'</select></label>'+
-        '<label>Categoría<select id="d-cat"><option value="">Elegir…</option>'+catsT.map(function(x){ return opt(x,x,m.cat); }).join('')+'</select></label>'+
+        '<label>Categoría<select id="d-cat"><option value="">Elegir…</option>'+catsT.map(function(x){ return opt(x,x,m.cat); }).join('')+(m.cat&&catsT.indexOf(m.cat)<0?opt(m.cat,m.cat,m.cat):'')+'<option value="+">Escribir otra…</option>'+'</select></label>'+
         '<label>Subcategoría<select id="d-sub"></select></label>'+
         '<label>Proyecto<select id="d-proy"><option value="">Sin proyecto</option>'+b.proyectos.filter(function(p){ return p.activo!==false||p.id===m.proyecto; }).map(function(p){ return opt(p.id,p.nombre,m.proyecto); }).join('')+'<option value="+">Nuevo proyecto…</option></select></label>'+
         '<label>Centro de costo<select id="d-cc"><option value="">Sin centro</option>'+b.centros.map(function(x){ return opt(x,x,m.centro); }).join('')+'</select></label>'+
@@ -28957,9 +28969,12 @@ button.lkrp-b:hover{border-color:#1E4E86}
       (m.hist&&m.hist.length?'<section><h4>Historial</h4><div class="lba-hist">'+m.hist.map(function(h){ return '<div>'+fCorta(h.f.slice(0,10))+' '+h.f.slice(11,16)+' · '+esc(h.t)+(h.u?' · '+esc(h.u):'')+'</div>'; }).join('')+'</div></section>':'')+
       '</div></div>';
     ov.classList.add('open'); document.body.style.overflow='hidden';
-    var subs=function(){ var sel=$('d-sub'), cat=$('d-cat').value, cur=sel.dataset.v!=null?sel.dataset.v:(m.sub||''); sel.innerHTML='<option value="">'+(cat?'Elegir…':'Primero la categoría')+'</option>'+B.subsDe($('d-tipo').value,cat).map(function(x){ return opt(x,x,cur); }).join(''); };
-    subs(); $('d-cat').onchange=function(){ $('d-sub').dataset.v=''; subs(); };
-    $('d-tipo').onchange=function(){ $('d-cat').innerHTML='<option value="">Elegir…</option>'+B.catsDe(this.value).map(function(x){ return opt(x,x,''); }).join(''); $('d-sub').dataset.v=''; subs(); };
+    var subs=function(){ var sel=$('d-sub'), cat=$('d-cat').value, cur=sel.dataset.v!=null?sel.dataset.v:(m.sub||''), L=B.subsDe($('d-tipo').value,cat); sel.innerHTML='<option value="">'+(cat?'(ninguna)':'Primero la categoría')+'</option>'+L.map(function(x){ return opt(x,x,cur); }).join('')+(cur&&L.indexOf(cur)<0?opt(cur,cur,cur):'')+(cat?'<option value="+">Escribir otra…</option>':''); };
+    var cats=function(sel){ var t=$('d-tipo').value, L=B.catsDe(t); $('d-cat').innerHTML='<option value="">Elegir…</option>'+L.map(function(x){ return opt(x,x,sel||''); }).join('')+'<option value="+">Escribir otra…</option>'; };
+    subs();
+    $('d-cat').onchange=function(){ if(this.value==='+'){ var n=prompt('¿Qué categoría es? Escríbala (queda guardada para la próxima vez):'); var c=n?B.agregarCat($('d-tipo').value,n):''; cats(c); $('d-sub').dataset.v=''; subs(); if(c){ B.guardar(); } return; } $('d-sub').dataset.v=''; subs(); };
+    $('d-sub').onchange=function(){ if(this.value!=='+') return; var n=prompt('¿Qué es? Escriba la subcategoría de «'+$('d-cat').value+'» (queda guardada):'); var v=n?B.agregarSub($('d-tipo').value,$('d-cat').value,n):''; this.dataset.v=v; subs(); if(v) B.guardar(); };
+    $('d-tipo').onchange=function(){ cats(''); $('d-sub').dataset.v=''; subs(); };
     $('d-proy').onchange=function(){ if(this.value!=='+') return; var n=prompt('Nombre del nuevo proyecto (ej.: Modernización del sistema de cámaras)'); if(!n||!n.trim()){ this.value=m.proyecto||''; return; }
       var p={id:B.nid('p'),nombre:n.trim(),centro:$('d-cc').value||'',activo:true,desc:'',creado:new Date().toISOString()}; b.proyectos.push(p); this.insertAdjacentHTML('afterbegin',''); var o=document.createElement('option'); o.value=p.id; o.textContent=p.nombre; this.insertBefore(o,this.lastElementChild); this.value=p.id; };
     var cerrar=function(){ ov.classList.remove('open'); document.body.style.overflow=''; S.det=null; };
@@ -29180,7 +29195,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var pint=function(){ var tipo=r.tipo||'', cats=tipo?B.catsDe(tipo):B.catsDe('ingreso').concat(B.catsDe('egreso'));
       f.innerHTML='<div class="lba-card2"><h3>'+(n?'Nueva regla':'Editar regla')+'</h3><div class="lba-g"><label class="dos">Nombre<input id="gf-n" maxlength="80" value="'+esc(r.nombre)+'" placeholder="Ej.: Mantenimiento ascensores Schindler"></label><label>Se aplica a<select id="gf-t">'+opt('','Ingresos y egresos',tipo)+opt('ingreso','Solo ingresos',tipo)+opt('egreso','Solo egresos',tipo)+'</select></label><label>Prioridad (1 = primero)<input id="gf-p" type="number" min="1" max="99" value="'+(r.prio||10)+'"></label></div>'+
         '<h4>Condiciones</h4><div id="gf-c">'+r.conds.map(condHTML).join('')+'</div><div class="lba-pie" style="justify-content:flex-start"><button type="button" class="btn" id="gf-ac">Agregar condición</button><label class="lba-chk"><input type="radio" name="gf-td" value="1"'+(r.todas!==false?' checked':'')+'> Deben cumplirse todas</label><label class="lba-chk"><input type="radio" name="gf-td" value="0"'+(r.todas===false?' checked':'')+'> Basta una</label></div>'+
-        '<h4>Entonces sugerir</h4><div class="lba-g"><label>Categoría<select id="gf-cat"><option value="">Elegir…</option>'+cats.filter(function(x,i){ return cats.indexOf(x)===i; }).map(function(x){ return opt(x,x,r.set.cat); }).join('')+'</select></label><label>Subcategoría<select id="gf-sub"><option value="">(ninguna)</option>'+(r.set.cat?(B.subsDe('ingreso',r.set.cat).concat(B.subsDe('egreso',r.set.cat))):[]).map(function(x){ return opt(x,x,r.set.sub); }).join('')+'</select></label>'+
+        '<h4>Entonces sugerir</h4><div class="lba-g"><label>Categoría<select id="gf-cat"><option value="">Elegir…</option>'+cats.filter(function(x,i){ return cats.indexOf(x)===i; }).map(function(x){ return opt(x,x,r.set.cat); }).join('')+(tipo?'<option value="+">Escribir otra…</option>':'')+'</select></label><label>Subcategoría<select id="gf-sub"><option value="">(ninguna)</option>'+(r.set.cat?(B.subsDe('ingreso',r.set.cat).concat(B.subsDe('egreso',r.set.cat))):[]).map(function(x){ return opt(x,x,r.set.sub); }).join('')+(tipo&&r.set.cat?'<option value="+">Escribir otra…</option>':'')+'</select></label>'+
         '<label>Proyecto<select id="gf-pr"><option value="">(ninguno)</option>'+b.proyectos.map(function(p){ return opt(p.id,p.nombre,r.set.proyecto); }).join('')+'</select></label><label>Centro de costo<select id="gf-cc"><option value="">(ninguno)</option>'+b.centros.map(function(x){ return opt(x,x,r.set.centro); }).join('')+'</select></label>'+
         '<label class="dos">Concepto administrativo (opcional)<input id="gf-co" maxlength="120" value="'+esc(r.set.concepto||'')+'" placeholder="Ej.: Mantenimiento mensual de ascensores"></label><label>Confianza %<input id="gf-cf" type="number" min="10" max="99" value="'+(r.conf||90)+'"></label></div>'+
         '<p class="lba-msg" id="gf-m"></p><p class="lba-mut" id="gf-prueba"></p><div class="lba-pie"><button type="button" class="btn" id="gf-x">Cancelar</button><button type="button" class="btn" id="gf-pb">Probar</button><button type="button" class="btn primary" id="gf-ok">Guardar regla</button></div></div>';
@@ -29188,7 +29203,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
       var leer=function(){ r.nombre=$('gf-n').value.trim(); r.tipo=$('gf-t').value; r.prio=Math.max(1,Math.min(99,+$('gf-p').value||10)); r.todas=f.querySelector('[name="gf-td"]:checked').value==='1';
         r.conds=[].map.call(f.querySelectorAll('[data-ci]'),function(d){ var o={}; d.querySelectorAll('[data-c]').forEach(function(x){ if(x.tagName!=='BUTTON') o[x.dataset.c]=x.value.trim(); }); return o; }).filter(function(o){ return o.v!==''; });
         r.set={cat:$('gf-cat').value,sub:$('gf-sub').value,proyecto:$('gf-pr').value,centro:$('gf-cc').value,concepto:$('gf-co').value.trim()}; r.conf=Math.max(10,Math.min(99,+$('gf-cf').value||90)); };
-      $('gf-t').onchange=function(){ leer(); pint(); }; $('gf-cat').onchange=function(){ leer(); r.set.sub=''; pint(); };
+      $('gf-t').onchange=function(){ leer(); pint(); }; $('gf-cat').onchange=function(){ if(this.value==='+'){ var n=prompt('¿Qué categoría es? Escríbala (queda guardada):'); this.value=''; leer(); r.set.cat=n?B.agregarCat(r.tipo,n):''; } else leer(); r.set.sub=''; pint(); };
+      $('gf-sub').onchange=function(){ if(this.value!=='+') return; var n=prompt('Escriba la subcategoría (queda guardada):'); this.value=''; leer(); r.set.sub=n?B.agregarSub(r.tipo,r.set.cat,n):''; pint(); };
       f.querySelectorAll('[data-c="op"]').forEach(function(s){ s.onchange=function(){ leer(); pint(); }; });
       f.querySelectorAll('[data-c="x"]').forEach(function(bt){ bt.onclick=function(){ leer(); r.conds.splice(+bt.closest('[data-ci]').dataset.ci,1); if(!r.conds.length) r.conds=[{campo:'texto',op:'contiene',v:''}]; pint(); }; });
       $('gf-ac').onclick=function(){ leer(); r.conds.push({campo:'texto',op:'contiene',v:''}); pint(); };
@@ -29431,7 +29447,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208161735'; window.LUKA_BUILD=B;
+(function(){ var B='20261208162802'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
