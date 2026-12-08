@@ -962,7 +962,7 @@ const PORTAL = {
 
   /* ---------- Perfil ---------- */
   /* Estado de los comprobantes enviados (lo cambia Bramar en la hoja "Registro de comprobantes") */
-  async function loadReceipts(){
+  async function loadReceipts(silencioso){
     const box=$('#rc'); if(!PORTAL.endpoint||!session){ box.hidden=true; return; }
     try{
       const rk=await C.receiptKey(session.b,session.d,session.code);
@@ -971,15 +971,16 @@ const PORTAL = {
       if(j.ok&&j.recibos) j.recibos=j.recibos.filter(x=>!/^(verific|rechaz)/i.test(String(x.estado||'')));
       if(!j.ok||!j.recibos||!j.recibos.length){ box.hidden=true; return; }
       const cur=(data.edificio||{}).moneda||'Bs';
-      $('#rc-list').innerHTML=j.recibos.slice(0,8).map(x=>{
+      const html=j.recibos.slice(0,8).map(x=>{
         const st=String(x.estado||'').toLowerCase();
         const lab=st.startsWith('verific')?'Verificado':st.startsWith('rechaz')?'Rechazado':'En verificación';
         const extra=lab==='En verificación'?'<small>máximo 24 horas</small>':lab==='Rechazado'?'<small>comuníquese con Bramar</small>':'';
         const det=[x.monto?money(Number(String(x.monto).replace(',','.')),cur):'',x.fecha?'pago del '+fdate(x.fecha):''].filter(Boolean).join(' · ');
         return `<li><span class="d">Enviado el ${fdate(x.recibido)}${det?`<small>${esc(det)}</small>`:''}</span><span class="s${lab==='Verificado'?' ok':''}">${lab}${extra}</span></li>`;
       }).join('');
+      if(loadReceipts.ult!==html){ $('#rc-list').innerHTML=html; loadReceipts.ult=html; }
       box.hidden=false;
-    }catch(e){ box.hidden=true; }
+    }catch(e){ if(!silencioso) box.hidden=true; }
   }
   function renderProfile(sil){
     const E=data.edificio||{}, U=data.unidad||{}, R=data.resumen||{}, cur=E.moneda||'Bs';
@@ -1466,17 +1467,22 @@ const PORTAL = {
     finally{ btn.disabled=false; btn.classList.remove('loading'); $('#pw-btn-t').textContent='Guardar'; }
   });
 
-  /* ---------- Datos al día: se vuelven a pedir al volver a la página y cada minuto ---------- */
-  let refrescando=false;
-  async function refrescar(){
+  /* ---------- Datos al día: se consultan por detrás (al volver a la página y cada 5 minutos)
+     y la pantalla SOLO se vuelve a dibujar si algo cambió de verdad, sin parpadeos ---------- */
+  let refrescando=false, ultimoRefresco=Date.now();
+  async function refrescar(forzar){
     if(!session||refrescando||document.hidden||document.querySelector('.dialog.open')) return;
-    refrescando=true;
-    try{ const v=await live(session.b,session.d,session.code); if(v){ data=v; renderProfile(true); loadReceipts(); } }
+    if(!forzar&&Date.now()-ultimoRefresco<120000) return;
+    refrescando=true; ultimoRefresco=Date.now();
+    try{ const v=await live(session.b,session.d,session.code);
+      if(v&&JSON.stringify(v)!==JSON.stringify(data)){ data=v; renderProfile(true); }
+      loadReceipts(true); }
+    catch(e){}
     finally{ refrescando=false; }
   }
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refrescar(); });
   window.addEventListener('pageshow',e=>{ if(e.persisted) refrescar(); });
-  setInterval(refrescar,60000);
+  setInterval(()=>refrescar(true),300000);
 
   /* ---------- Sesión guardada en este dispositivo ---------- */
   (async()=>{
