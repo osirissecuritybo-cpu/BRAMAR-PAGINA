@@ -27919,6 +27919,28 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba .lba-masivo .btn{min-height:38px}
 #lba .lba-masivo .lba-mut{color:#C9D3E0}
 #lba .lba-list{border:1px solid #E3EAF2;border-radius:12px;overflow:hidden}
+#lba .lba-list,#lba #lba-mas-bar{clear:both}
+#lba .lba-list.dos{border:0;border-radius:0;overflow:visible;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+#lba .lba-blq{border:1px solid #E3EAF2;border-radius:12px;overflow:hidden;background:#fff}
+#lba .lba-blq.ingreso{border-top:3px solid #1F4FD1}
+#lba .lba-blq.egreso{border-top:3px solid #0B2440}
+#lba .lba-bh{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#F6F8FB;position:sticky;top:0;z-index:2}
+#lba .lba-bh .ck{display:flex;align-items:center;justify-content:center;width:30px;min-height:32px;cursor:pointer}
+#lba .lba-bh input{width:18px;height:18px;accent-color:#0B2440;cursor:pointer}
+#lba .lba-bh b{font-size:15px}
+#lba .lba-bh span{font-size:12.5px;color:#5B6B7F;flex:1}
+#lba .lba-bh strong{font-size:15px;font-variant-numeric:tabular-nums}
+#lba .lba-blq.ingreso .lba-bh strong{color:#1F4FD1}
+#lba .lba-vacio2{padding:18px 14px;font-size:13px;color:#5B6B7F}
+#lba .lba-ord{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#5B6B7F;float:right}
+#lba .lba-ord select{min-height:36px}
+#lba .lba-list.dos .lba-row{grid-template-columns:30px minmax(0,1fr) auto;grid-template-areas:"ck co im" "ck ca es" "ck fe dp";row-gap:4px}
+#lba .lba-list.dos .lba-row .ck{grid-area:ck} #lba .lba-list.dos .lba-row .co{grid-area:co} #lba .lba-list.dos .lba-row .im{grid-area:im} #lba .lba-list.dos .lba-row .ca{grid-area:ca} #lba .lba-list.dos .lba-row .es{grid-area:es;text-align:right} #lba .lba-list.dos .lba-row .fe{grid-area:fe;font-size:12.5px;color:#5B6B7F} #lba .lba-list.dos .lba-row .dp{grid-area:dp;text-align:right;font-weight:600}
+#lba .lba-list.dos .lba-row .fe small{display:inline;margin-left:6px}
+#lba .lba-list.dos .lba-row .pr{display:none}
+#lba .lba-list.dos .lba-row .ca small{display:inline}
+#lba .lba-list.dos .lba-row .ca small:before{content:" / "}
+@media (max-width:1100px){ #lba .lba-list.dos{grid-template-columns:1fr} #lba .lba-ord{float:none;display:flex;margin-top:6px} }
 #lba .lba-row{display:grid;grid-template-columns:34px 84px minmax(0,2.4fr) 70px minmax(0,1.3fr) minmax(0,1fr) 118px 112px;gap:10px;align-items:start;padding:10px 12px;border-top:1px solid #EEF2F7;cursor:pointer;font-size:13.5px}
 #lba .lba-row:first-child{border-top:0}
 #lba .lba-row:hover{background:#F9FBFD}
@@ -28669,14 +28691,26 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function cabLista(){ var o=S.orden, th=function(k,t){ return '<button type="button" data-ord="'+k+'">'+t+(o.k===k?(o.d>0?' ↑':' ↓'):'')+'</button>'; };
     return '<div class="lba-row cab"><label class="ck"><input type="checkbox" id="lba-all" title="Seleccionar todos"></label>'+th('fecha','Fecha')+th('concepto','Concepto administrativo')+th('dep','Depto')+th('cat','Categoría')+th('proy','Proyecto')+th('imp','Importe')+th('estado','Estado')+'</div>'; }
   var VISIBLES=[];
-  function ordenar(L){ var o=S.orden, k=o.k, g=function(m){ if(k==='imp') return m.imp; if(k==='dep') return (m.deptos||[]).join(','); if(k==='proy'){ var p=B.proyecto(m.proyecto); return p?p.nombre:''; } if(k==='concepto') return m.concepto||''; if(k==='cat') return (m.cat||'')+(m.sub||''); if(k==='estado') return m.estado; return m.fecha+String(1e6+(m.orden||0)); };
+  function ordenar(L){ var o=S.orden, k=o.k, g=function(m){ if(k==='imp') return Math.abs(m.imp); if(k==='dep') return (m.deptos||[]).join(','); if(k==='proy'){ var p=B.proyecto(m.proyecto); return p?p.nombre:''; } if(k==='concepto') return m.concepto||''; if(k==='cat') return (m.cat||'')+(m.sub||''); if(k==='estado') return m.estado; return m.fecha+String(1e6+(m.orden||0)); };
     return L.slice().sort(function(a,b){ var x=g(a), y=g(b); return (x<y?-1:x>y?1:0)*o.d; }); }
   function lista(){ var box=$('lba-l'); if(!box) return; var base=box.dataset.tipo?movsPeriodo().filter(function(m){ return m.tipo===box.dataset.tipo; }):movsPeriodo();
     if(box.dataset.pend) base=base.filter(function(m){ return m.estado!=='clasificado'; });
     var L=ordenar(filtrar(base)); VISIBLES=L;
     var ti=r2(L.filter(function(m){ return m.imp>0; }).reduce(function(s,m){ return s+m.imp; },0)), te=r2(L.filter(function(m){ return m.imp<0; }).reduce(function(s,m){ return s-m.imp; },0));
     $('lba-tot').innerHTML='<b>'+L.length+'</b> movimientos · ingresos <b class="in">'+money(ti)+'</b> · egresos <b>'+money(te)+'</b>';
-    if(!L.length){ box.innerHTML='<div class="lba-empty"><b>Nada con estos filtros</b>Cambie el periodo o limpie los filtros.</div>'; masivo(); return; }
+    if(!L.length){ box.classList.remove('dos'); box.innerHTML='<div class="lba-empty"><b>Nada con estos filtros</b>Cambie el periodo o limpie los filtros.</div>'; masivo(); return; }
+    /* sin filtro de tipo: dos bloques, ingresos a un lado y egresos al otro */
+    if(!box.dataset.tipo&&!S.f.tipo){ box.classList.add('dos');
+      $('lba-tot').innerHTML+=' <label class="lba-ord">Ordenar <select id="lba-ordsel">'+[['fecha|-1','Fecha: reciente primero'],['fecha|1','Fecha: antiguo primero'],['imp|-1','Importe: mayor primero'],['imp|1','Importe: menor primero'],['estado|1','Estado']].map(function(o){ var on=(S.orden.k+'|'+S.orden.d)===o[0]; return '<option value="'+o[0]+'"'+(on?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></label>';
+      var bloque=function(tipo,tit){ var X=L.filter(function(m){ return tipo==='ingreso'?m.imp>=0:m.imp<0; }), tot=r2(X.reduce(function(s,m){ return s+Math.abs(m.imp); },0)), lim=S['lim_'+tipo]||200;
+        return '<section class="lba-blq '+tipo+'"><div class="lba-bh"><label class="ck" title="Seleccionar todos los '+tit.toLowerCase()+'"><input type="checkbox" data-all="'+tipo+'"'+(X.length&&X.every(function(m){ return S.sel[m.id]; })?' checked':'')+'></label><b>'+tit+'</b><span>'+X.length+(X.length===1?' movimiento':' movimientos')+'</span><strong>'+money(tot)+'</strong></div>'+
+          (X.length?X.slice(0,lim).map(filaHTML).join('')+(X.length>lim?'<div class="lba-mas"><button type="button" class="btn" data-mas="'+tipo+'">Mostrar '+Math.min(200,X.length-lim)+' más (de '+(X.length-lim)+')</button></div>':''):'<div class="lba-vacio2">No hay '+tit.toLowerCase()+' con estos filtros.</div>')+'</section>'; };
+      box.innerHTML=bloque('ingreso','Ingresos')+bloque('egreso','Egresos');
+      box.querySelectorAll('[data-mas]').forEach(function(x){ x.onclick=function(){ S['lim_'+x.dataset.mas]=(S['lim_'+x.dataset.mas]||200)+200; lista(); }; });
+      box.querySelectorAll('[data-all]').forEach(function(x){ x.onchange=function(){ var on=x.checked, t=x.dataset.all; L.forEach(function(m){ if((t==='ingreso')!==(m.imp>=0)) return; if(on) S.sel[m.id]=1; else delete S.sel[m.id]; }); lista(); }; });
+      $('lba-ordsel').onchange=function(){ var p=this.value.split('|'); S.orden={k:p[0],d:+p[1]}; lista(); };
+      masivo(); return; }
+    box.classList.remove('dos');
     box.innerHTML=cabLista()+L.slice(0,S.lim).map(filaHTML).join('')+(L.length>S.lim?'<div class="lba-mas"><button type="button" class="btn" id="lba-mas">Mostrar '+Math.min(200,L.length-S.lim)+' más (de '+(L.length-S.lim)+')</button></div>':'');
     if($('lba-mas')) $('lba-mas').onclick=function(){ S.lim+=200; lista(); };
     box.querySelectorAll('[data-ord]').forEach(function(x){ x.onclick=function(){ var k=x.dataset.ord; S.orden={k:k,d:S.orden.k===k?-S.orden.d:(k==='fecha'||k==='imp'?-1:1)}; lista(); }; });
@@ -29208,7 +29242,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208150739'; window.LUKA_BUILD=B;
+(function(){ var B='20261208153917'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
