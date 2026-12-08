@@ -28246,6 +28246,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       b.catsVer=2; }
     if((b.catsVer||1)<3){ var addS=function(cat,subs){ var c=(b.cats.egreso||[]).filter(function(x){ return x.n===cat; })[0]; if(!c) return; subs.forEach(function(x){ if(c.subs.indexOf(x)<0) c.subs.push(x); }); };
       addS('Mantenimiento',['Mantenimiento de aire acondicionado','Fumigación y control de plagas','Mantenimiento general']); addS('Instalaciones y obras',['Carpintería y cerrajería']); b.catsVer=3; }
+    if(!b.centroVer&&b.movs.length){ b.centroVer=1; var nC=0; b.movs.forEach(function(m){ if(m.cat&&!m.centro){ var c=B.centroDe(m.tipo,m.cat,m.sub); if(c){ m.centro=c; if(m.estado==='clasificado') B.histo(m,'Centro de costo asignado según la categoría: '+c); nC++; } } }); }
     if(!b.migElec&&b.movs.length){ /* pedido del usuario: lo de focos, iluminación e instalaciones eléctricas va a su categoría (también lo ya clasificado) */
       var rxF=/foco|luminaria|reflector|panel led|panel \d+x\d+|\bled\b|\d+\s?w\b|lampara|iluminacion|choclito|bombilla/, rxI=/electricista|electric[oa]s?\b|cable|breaker|tablero|tomacorriente|interruptor|enchufe|cableado/, nE=0;
       b.movs.forEach(function(m){ if(m.tipo!=='egreso'||m.anulado||m.cat==='Electricidad e iluminación') return; var t=norm([m.desc,m.glosa,m.concepto].join(' ')), sub=rxF.test(t)?'Focos y luminarias':rxI.test(t)?'Instalaciones eléctricas':(m.cat==='Instalaciones y obras'&&m.sub==='Instalaciones eléctricas'?'Instalaciones eléctricas':'');
@@ -28279,6 +28280,18 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.agregarCat=function(tipo,n){ n=String(n||'').trim(); if(!n) return ''; var L=D().cats[tipo]||(D().cats[tipo]=[]), ex=L.filter(function(c){ return norm(c.n)===norm(n); })[0]; if(ex) return ex.n; L.push({n:n,subs:[]}); B.log('Agregó la categoría «'+n+'» ('+tipo+'s)'); return n; };
   B.agregarSub=function(tipo,cat,n){ n=String(n||'').trim(); if(!n||!cat) return ''; var c=(D().cats[tipo]||[]).filter(function(x){ return x.n===cat; })[0]; if(!c){ B.agregarCat(tipo,cat); c=(D().cats[tipo]||[]).filter(function(x){ return x.n===cat; })[0]; }
     var ex=c.subs.filter(function(x){ return norm(x)===norm(n); })[0]; if(ex) return ex; c.subs.push(n); B.log('Agregó la subcategoría «'+n+'» en '+cat); return n; };
+  /* centro de costo según la categoría y subcategoría (lo que el usuario elija a mano se aprende) */
+  var CC_SUB={'Guardias de seguridad':'Seguridad','Limpieza':'Limpieza','Administración':'Administración general','Conserjería':'Administración general',
+    'Mantenimiento de ascensores':'Ascensores','Mantenimiento de bombas':'Bombas y tanques','Mantenimiento de tanques':'Bombas y tanques','Mantenimiento de piscina':'Piscina','Jardinería':'Jardinería',
+    'Mantenimiento de aire acondicionado':'Mantenimiento general','Fumigación y control de plagas':'Mantenimiento general','Mantenimiento general':'Mantenimiento general',
+    'Instalaciones sanitarias':'Mantenimiento general','Materiales de construcción':'Refacciones','Herramientas':'Mantenimiento general','Artículos de limpieza':'Limpieza','Equipamiento':'Mantenimiento general',
+    'Devoluciones de garantías':'Áreas sociales','Reembolsos':'Administración general','Aportes para ascensores':'Ascensores','Aportes para refacciones':'Refacciones','Fondos de mantenimiento':'Mantenimiento general'};
+  var CC_CAT={egreso:{'Servicios básicos':'Servicios básicos','Personal y servicios':'Administración general','Mantenimiento':'Mantenimiento general','Electricidad e iluminación':'Iluminación','Instalaciones y obras':'Refacciones',
+      'Materiales y equipos':'Mantenimiento general','Seguridad':'Cámaras CCTV','Transporte':'Administración general','Gastos administrativos':'Administración general','Gastos bancarios':'Administración general','Devoluciones':'Administración general','Otros egresos':'Administración general'},
+    ingreso:{'Expensas':'Administración general','Alquileres':'Administración general','Áreas sociales':'Áreas sociales','Multas y sanciones':'Administración general','Garantías':'Áreas sociales','Cuotas y aportes':'Administración general','Financieros':'Administración general','Otros ingresos':'Administración general'}};
+  B.centroDe=function(tipo,cat,sub){ if(!cat) return ''; var b=D(), mp=b.centroMapa||{}, c=mp[tipo+'|'+cat+'|'+(sub||'')]||mp[tipo+'|'+cat+'|']||(sub&&CC_SUB[sub])||(CC_CAT[tipo]||{})[cat]||'';
+    if(c&&b.centros.indexOf(c)<0) b.centros.push(c); return c; };
+  B.aprenderCentro=function(tipo,cat,sub,centro){ if(!cat||!centro) return; var b=D(); b.centroMapa=b.centroMapa||{}; b.centroMapa[tipo+'|'+cat+'|'+(sub||'')]=centro; };
   B.catsDe=function(tipo){ return (D().cats[tipo]||[]).map(function(c){ return c.n; }); };
 
   /* catálogo de departamentos de LUKA (con bloque y nombres conocidos) */
@@ -28690,7 +28703,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(dq&&dq.meses.length){ s.debe=dq; s.expl.push('Estado de cuenta en LUKA: el depto '+s.deptos[0]+' debe '+dq.meses.map(function(x){ return mesTxt(x.k); }).join(', ')+' ('+num(dq.total)+'). Este depósito todavía no tiene recibo: regístrelo con «Registrar el pago en LUKA».'); }
       else if(dq) s.expl.push('Estado de cuenta en LUKA: el depto '+s.deptos[0]+' está al día. Puede ser un adelanto o un pago ya registrado de otra forma.'); }
     if(s.cat==='Expensas'&&!s.deptos.length){ s.conf=Math.max(0,s.conf-15); s.expl.push('No se identificó el depto con certeza.'); }
-    if(s.cat&&!s.centro){ var mapC={'Servicios básicos':'Servicios básicos','Áreas sociales':'Áreas sociales','Gastos bancarios':'Administración general','Personal y servicios':'Administración general','Gastos administrativos':'Administración general'}; if(mapC[s.cat]&&b.centros.indexOf(mapC[s.cat])>=0) s.centro=mapC[s.cat]; }
+    if(s.cat) s.centro=B.centroDe(m.tipo,s.cat,s.sub)||s.centro;
     if(s.cat&&!s.concepto){ var dep=s.deptos.length?' · Depto '+s.deptos.join(', '):'', per=s.periodo?' '+mesTxt(s.periodo):'';
       if(s.cat==='Expensas') s.concepto=(s.sub==='Recuperación de deudas'?'Recuperación de deuda':'Expensas')+per+dep;
       else s.concepto=(s.sub||s.cat)+per+(m.contra?' · '+titulo(m.contra):'')+dep; }
@@ -28922,6 +28935,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   /* aplicar una sugerencia: copia los campos vacíos y marca clasificado */
   function aplicarSug(m,txt){ var s=m.sug||{}; ['cat','sub','proyecto','centro','concepto','periodo','comprobante','pagoId','ref','bloque'].forEach(function(k){ if(!m[k]&&s[k]) m[k]=s[k]; });
     if((!m.deptos||!m.deptos.length)&&s.deptos&&s.deptos.length) m.deptos=s.deptos.slice();
+    if(m.cat&&!m.centro) m.centro=B.centroDe(m.tipo,m.cat,m.sub);
     m.estado='clasificado'; m.clasif={f:new Date().toISOString(),u:B.quien()}; B.histo(m,txt||'Clasificado');
     if(s.regla){ var r=B.D().reglas.filter(function(x){ return x.id===s.regla; })[0]; if(r){ r.usos=r.usos||[]; r.usos.unshift({f:new Date().toISOString(),mov:m.id,fecha:m.fecha,imp:m.imp,acc:'confirmada'}); if(r.usos.length>300) r.usos.length=300; } }
     aprenderAlias(m); }
@@ -28951,7 +28965,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     $('lba-mok').onclick=function(){ var cat=$('lba-mc')?$('lba-mc').value:'', sub=$('lba-ms')?$('lba-ms').value:'', pr=$('lba-mp').value, cc=$('lba-mcc').value, es=$('lba-me').value;
       if(!cat&&!pr&&!cc&&!es) return B.toast('Elija qué cambiar.','info');
       if(!confirm('¿Aplicar a '+ids.length+' movimientos?'+(cat?'\nCategoría: '+cat+(sub?' / '+sub:''):'')+(pr?'\nProyecto: '+(pr==='-'?'(sin proyecto)':B.proyecto(pr).nombre):'')+(cc?'\nCentro de costo: '+cc:'')+(es?'\nEstado: '+B.ESTADOS[es]:''))) return;
-      ids.forEach(function(id){ var m=B.mov(id), cam=[]; if(cat){ m.cat=cat; m.sub=sub; cam.push('Categoría '+cat+(sub?' / '+sub:'')); } if(pr){ m.proyecto=pr==='-'?'':pr; cam.push('Proyecto '+(pr==='-'?'quitado':B.proyecto(pr).nombre)); } if(cc){ m.centro=cc; cam.push('Centro '+cc); }
+      ids.forEach(function(id){ var m=B.mov(id), cam=[]; if(cat){ m.cat=cat; m.sub=sub; cam.push('Categoría '+cat+(sub?' / '+sub:'')); if(!cc){ var ca=B.centroDe(m.tipo,cat,sub); if(ca&&m.centro!==ca){ m.centro=ca; cam.push('Centro '+ca); } } } if(pr){ m.proyecto=pr==='-'?'':pr; cam.push('Proyecto '+(pr==='-'?'quitado':B.proyecto(pr).nombre)); } if(cc){ m.centro=cc; cam.push('Centro '+cc); }
         if(es){ m.estado=es; cam.push('Estado '+B.ESTADOS[es]); if(es==='clasificado'){ m.clasif={f:new Date().toISOString(),u:B.quien()}; aprenderAlias(m); } }
         B.histo(m,'En bloque: '+cam.join(' · ')); });
       S.sel={}; B.guardar('Cambios aplicados a '+ids.length+' movimientos'); pintar(); }; }
@@ -28992,6 +29006,9 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var subs=function(){ var sel=$('d-sub'), cat=$('d-cat').value, cur=sel.dataset.v!=null?sel.dataset.v:(m.sub||''), L=B.subsDe($('d-tipo').value,cat); sel.innerHTML='<option value="">'+(cat?'(ninguna)':'Primero la categoría')+'</option>'+L.map(function(x){ return opt(x,x,cur); }).join('')+(cur&&L.indexOf(cur)<0?opt(cur,cur,cur):'')+(cat?'<option value="+">Escribir otra…</option>':''); };
     var cats=function(sel){ var t=$('d-tipo').value, L=B.catsDe(t); $('d-cat').innerHTML='<option value="">Elegir…</option>'+L.map(function(x){ return opt(x,x,sel||''); }).join('')+'<option value="+">Escribir otra…</option>'; };
     subs();
+    var ccAuto=B.centroDe($('d-tipo').value,m.cat,m.sub);
+    var ponerCentro=function(){ var sel=$('d-cc'), nuevo=B.centroDe($('d-tipo').value,$('d-cat').value,$('d-sub').value); if(!nuevo) return; if(!sel.value||sel.value===ccAuto){ if(![].some.call(sel.options,function(o){ return o.value===nuevo; })){ var o=document.createElement('option'); o.value=nuevo; o.textContent=nuevo; sel.appendChild(o); } sel.value=nuevo; ccAuto=nuevo; } };
+    $('d-cat').addEventListener('change',function(){ setTimeout(ponerCentro,0); }); $('d-sub').addEventListener('change',function(){ setTimeout(ponerCentro,0); });
     $('d-cat').onchange=function(){ if(this.value==='+'){ var n=prompt('¿Qué categoría es? Escríbala (queda guardada para la próxima vez):'); var c=n?B.agregarCat($('d-tipo').value,n):''; cats(c); $('d-sub').dataset.v=''; subs(); if(c){ B.guardar(); } return; } $('d-sub').dataset.v=''; subs(); };
     $('d-sub').onchange=function(){ if(this.value!=='+') return; var n=prompt('¿Qué es? Escriba la subcategoría de «'+$('d-cat').value+'» (queda guardada):'); var v=n?B.agregarSub($('d-tipo').value,$('d-cat').value,n):''; this.dataset.v=v; subs(); if(v) B.guardar(); };
     $('d-tipo').onchange=function(){ cats(''); $('d-sub').dataset.v=''; subs(); };
@@ -29000,7 +29017,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var cerrar=function(){ ov.classList.remove('open'); document.body.style.overflow=''; S.det=null; };
     $('lba-dx').onclick=cerrar; ov.onclick=function(e){ if(e.target===ov) cerrar(); };
     if($('lba-usug')) $('lba-usug').onclick=function(){ if(s.tipo&&s.tipo!==$('d-tipo').value){ $('d-tipo').value=s.tipo; $('d-tipo').onchange(); }
-      if(s.cat){ $('d-cat').value=s.cat; $('d-sub').dataset.v=s.sub||''; subs(); } if(s.proyecto) $('d-proy').value=s.proyecto; if(s.centro) $('d-cc').value=s.centro;
+      if(s.cat){ $('d-cat').value=s.cat; $('d-sub').dataset.v=s.sub||''; subs(); } if(s.proyecto) $('d-proy').value=s.proyecto; if(s.centro){ $('d-cc').value=s.centro; ccAuto=s.centro; }
       if(s.concepto&&!$('d-con').value) $('d-con').value=s.concepto; if(s.deptos.length&&!$('d-dep').value) $('d-dep').value=s.deptos.join(', '); if(s.bloque&&!$('d-blq').value) $('d-blq').value=s.bloque;
       if(s.periodo&&!$('d-per').value) $('d-per').value=s.periodo; if(s.comprobante&&!$('d-comp').value) $('d-comp').value=s.comprobante; };
     if($('lba-regp')) $('lba-regp').onclick=function(){ cerrar(); B.registrarPago(m); };
@@ -29020,6 +29037,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(nv.tipo!==m.tipo&&((nv.tipo==='ingreso')!==(m.imp>=0))&&!confirm('El banco registró este movimiento como '+(m.imp>=0?'ingreso':'egreso')+'. ¿Seguro que lo clasifica como '+nv.tipo+'?')) return;
       if(!nv.bloque&&dl.length){ var bl={}; dl.forEach(function(k){ var d=deps.filter(function(x){ return x.k===k; })[0]; if(d&&d.bloque) bl[d.bloque]=1; }); nv.bloque=Object.keys(bl).join(', '); }
       var cam=[]; Object.keys(nv).forEach(function(k){ var a=k==='deptos'?(m.deptos||[]).join(','):(m[k]||''), z=k==='deptos'?nv.deptos.join(','):nv[k]; if(String(a)!==String(z)) cam.push(k==='proyecto'?'proyecto':k==='cat'?'categoría':k==='sub'?'subcategoría':k==='centro'?'centro de costo':k==='deptos'?'deptos':k==='comprobante'?'comprobante':k==='concepto'?'concepto':k==='periodo'?'periodo':k==='estado'?'estado → '+B.ESTADOS[z]:k); });
+      if(nv.cat){ var cAuto=B.centroDe(nv.tipo,nv.cat,nv.sub); if(!nv.centro) nv.centro=cAuto; else if(nv.centro!==cAuto) B.aprenderCentro(nv.tipo,nv.cat,nv.sub,nv.centro); }
       if(m.sug&&m.sug.pagoId&&nv.comprobante===m.sug.comprobante) m.pagoId=m.sug.pagoId; else if(nv.comprobante!==(m.comprobante||'')) m.pagoId='';
       Object.assign(m,nv); if(nv.estado==='clasificado'){ m.clasif={f:new Date().toISOString(),u:B.quien()}; aprenderAlias(m);
         if(m.sug&&m.sug.regla&&m.sug.cat===m.cat){ var r=b.reglas.filter(function(x){ return x.id===m.sug.regla; })[0]; if(r){ r.usos=r.usos||[]; r.usos.unshift({f:new Date().toISOString(),mov:m.id,fecha:m.fecha,imp:m.imp,acc:'confirmada'}); if(r.usos.length>300) r.usos.length=300; } } }
@@ -29467,7 +29485,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208164112'; window.LUKA_BUILD=B;
+(function(){ var B='20261208165201'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
