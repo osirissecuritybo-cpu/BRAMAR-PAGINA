@@ -28169,9 +28169,9 @@ button.lkrp-b:hover{border-color:#1E4E86}
     egreso:[
       ['Servicios básicos',['Electricidad (CRE)','Agua','Internet y telefonía']],
       ['Personal y servicios',['Administración','Guardias de seguridad','Limpieza','Conserjería']],
-      ['Mantenimiento',['Mantenimiento de ascensores','Mantenimiento de bombas','Mantenimiento de tanques','Mantenimiento de piscina','Jardinería']],
+      ['Mantenimiento',['Mantenimiento de ascensores','Mantenimiento de bombas','Mantenimiento de tanques','Mantenimiento de piscina','Jardinería','Mantenimiento de aire acondicionado','Fumigación y control de plagas','Mantenimiento general']],
       ['Electricidad e iluminación',['Focos y luminarias','Instalaciones eléctricas','Materiales eléctricos','Mantenimiento eléctrico']],
-      ['Instalaciones y obras',['Instalaciones sanitarias','Albañilería','Pintura','Refacciones']],
+      ['Instalaciones y obras',['Instalaciones sanitarias','Albañilería','Pintura','Carpintería y cerrajería','Refacciones']],
       ['Materiales y equipos',['Materiales de construcción','Herramientas','Artículos de limpieza','Equipamiento']],
       ['Seguridad',['Sistemas de seguridad y CCTV','Instalación de equipos CCTV']],
       ['Transporte',['Transporte','Combustible']],
@@ -28182,7 +28182,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   };
   var CENTROS_BASE=['Administración general','Servicios básicos','Seguridad','Limpieza','Ascensores','Bombas y tanques','Cámaras CCTV','Iluminación','Refacciones','Piscina','Jardinería','Áreas sociales','Mantenimiento general'];
   /* reglas base: palabra clave + sentido del movimiento. Confianza moderada: siempre se confirman. */
-  var RB_VER='5';
+  var RB_VER='6';
   var R_BASE=[
     ['Expensas','ingreso','expensa|expensas|exp\\.|expens','Expensas','Expensas mensuales','',80],
     ['Recuperación de deuda','ingreso','deuda|mora|atrasad','Expensas','Recuperación de deudas','',65],
@@ -28206,11 +28206,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
     ['Conserje','egreso','conserje|portero','Personal y servicios','Conserjería','Administración general',75],
     ['Administración','egreso','servicio de administracion|servicios de administracion|administracion (de )?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)|administrador|honorario','Personal y servicios','Administración','Administración general',65],
     ['Mantenimiento ascensor','egreso','ascensor|elevador','Mantenimiento','Mantenimiento de ascensores','Ascensores',75],
-    ['Mantenimiento general','egreso','servicio de mantenimiento|mantenimiento (de )?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)','Mantenimiento','','Mantenimiento general',60],
+    ['Mantenimiento general','egreso','servicio de mantenimiento|mantenimiento (de )?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)','Mantenimiento','Mantenimiento general','Mantenimiento general',60],
+    ['Puertas y cerrajería','egreso','puerta|puertita|porton|chapa|cerradura|candado|bisagra|duplicado de llave|copia de llave|reja|ventana|vidrio|carpinter|soldadur|herrer|manija','Instalaciones y obras','Carpintería y cerrajería','Mantenimiento general',72],
+    ['Aire acondicionado','egreso','aire acondicionado|\\ba\\s?\\/?\\s?c\\b|\\bsplit\\b','Mantenimiento','Mantenimiento de aire acondicionado','Mantenimiento general',72],
+    ['Fumigación','egreso','fumiga|veneno|plaga|insecticida|raticida|cucaracha|desratiza|termita','Mantenimiento','Fumigación y control de plagas','Mantenimiento general',75],
     ['Bombas','egreso','bomba','Mantenimiento','Mantenimiento de bombas','Bombas y tanques',70],
     ['Flotadores y tanques','egreso','flotador|tanque|cisterna','Mantenimiento','Mantenimiento de tanques','Bombas y tanques',70],
     ['Piscina','egreso','piscina|cloro','Mantenimiento','Mantenimiento de piscina','Piscina',70],
-    ['Jardinería','egreso','jardin|poda|\\bcesped\\b','Mantenimiento','Jardinería','Jardinería',70],
+    ['Jardinería','egreso','jardin|poda|\\bcesped\\b|desmalez|motoguada|desbrozadora','Mantenimiento','Jardinería','Jardinería',70],
     ['Focos e iluminación','egreso','foco|luminaria|reflector|panel led|panel \\d+x\\d+|\\bled\\b|\\d+\\s?w\\b|lampara|iluminacion|choclito|bombilla','Electricidad e iluminación','Focos y luminarias','Iluminación',75],
     ['Instalación eléctrica','egreso','electricista|electric[oa]s?\\b|cable|breaker|tablero|tomacorriente|interruptor|enchufe|cableado','Electricidad e iluminación','Instalaciones eléctricas','Iluminación',70],
     ['Plomería','egreso','plomer|sanitari|cañeria|caneria|grifo|sumidero|desague|desagüe|inodoro|lavamanos','Instalaciones y obras','Instalaciones sanitarias','Mantenimiento general',60],
@@ -28236,11 +28239,13 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if(!Array.isArray(b.cuentas)) b.cuentas=[];
     if(!Array.isArray(b.extractos)) b.extractos=[];
     if(!Array.isArray(b.movs)) b.movs=[];
-    if(!b.cats){ b.cats={}; ['ingreso','egreso'].forEach(function(t){ b.cats[t]=CATS_BASE[t].map(function(c){ return {n:c[0],subs:c[1].slice()}; }); }); b.catsVer=2; }
+    if(!b.cats){ b.cats={}; ['ingreso','egreso'].forEach(function(t){ b.cats[t]=CATS_BASE[t].map(function(c){ return {n:c[0],subs:c[1].slice()}; }); }); b.catsVer=3; }
     if((b.catsVer||1)<2){ /* electricidad e iluminación como categoría aparte */
       var E=b.cats.egreso||(b.cats.egreso=[]); if(!E.some(function(c){ return c.n==='Electricidad e iluminación'; })){ var ix=E.map(function(c){ return c.n; }).indexOf('Mantenimiento'); E.splice(ix<0?E.length:ix+1,0,{n:'Electricidad e iluminación',subs:['Focos y luminarias','Instalaciones eléctricas','Materiales eléctricos','Mantenimiento eléctrico']}); }
       var io=E.filter(function(c){ return c.n==='Instalaciones y obras'; })[0]; if(io&&!(b.movs||[]).some(function(m){ return m.cat==='Instalaciones y obras'&&m.sub==='Instalaciones eléctricas'; })) io.subs=io.subs.filter(function(x){ return x!=='Instalaciones eléctricas'; });
       b.catsVer=2; }
+    if((b.catsVer||1)<3){ var addS=function(cat,subs){ var c=(b.cats.egreso||[]).filter(function(x){ return x.n===cat; })[0]; if(!c) return; subs.forEach(function(x){ if(c.subs.indexOf(x)<0) c.subs.push(x); }); };
+      addS('Mantenimiento',['Mantenimiento de aire acondicionado','Fumigación y control de plagas','Mantenimiento general']); addS('Instalaciones y obras',['Carpintería y cerrajería']); b.catsVer=3; }
     if(!b.migElec&&b.movs.length){ /* pedido del usuario: lo de focos, iluminación e instalaciones eléctricas va a su categoría (también lo ya clasificado) */
       var rxF=/foco|luminaria|reflector|panel led|panel \d+x\d+|\bled\b|\d+\s?w\b|lampara|iluminacion|choclito|bombilla/, rxI=/electricista|electric[oa]s?\b|cable|breaker|tablero|tomacorriente|interruptor|enchufe|cableado/, nE=0;
       b.movs.forEach(function(m){ if(m.tipo!=='egreso'||m.anulado||m.cat==='Electricidad e iluminación') return; var t=norm([m.desc,m.glosa,m.concepto].join(' ')), sub=rxF.test(t)?'Focos y luminarias':rxI.test(t)?'Instalaciones eléctricas':(m.cat==='Instalaciones y obras'&&m.sub==='Instalaciones eléctricas'?'Instalaciones eléctricas':'');
@@ -28488,9 +28493,12 @@ button.lkrp-b:hover{border-color:#1E4E86}
     'bga bcp bnb bme bec bisa ganadero mercantil credito nacional bolivia economico solidario cruz santa sol solnet cuentas').split(' ');
   function palabrasClave(m){ return conceptoMov(m).replace(/[^a-z ]/g,' ').split(' ').filter(function(w){ return w.length>3&&VACIAS.indexOf(w)<0; }).filter(function(w,i,a){ return a.indexOf(w)===i; }); }
   B.palabrasClave=function(m){ return palabrasClave(m); };
-  function textoMov(m){ return norm([m.desc,m.glosa,m.contra].join(' ')); }
+  var ARREGLOS=[[/\bmante?m?i?ento\b|\bmantenimeinto\b|\bmantenimento\b|\bmantemiento\b|\bmantto\b|\bmant\.?\b/g,'mantenimiento'],[/\btamques?\b/g,'tanques'],[/\bcomora\b|\bconpra\b/g,'compra'],[/\bbenenos?\b/g,'venenos'],[/\bes0atula\b/g,'espatula'],
+    [/\bjardine?r?\b(?!ia)/g,'jardineria'],[/\bman\b(?=\s+ascensor)/g,'mantenimiento'],[/\bexpensar\b|\bexpenza?s?\b/g,'expensas'],[/\bilumunacion\b|\biluminasion\b/g,'iluminacion'],[/\belectrisista\b/g,'electricista']];
+  function arreglar(t){ ARREGLOS.forEach(function(a){ t=t.replace(a[0],a[1]); }); return t; }
+  function textoMov(m){ return arreglar(norm([m.desc,m.glosa,m.contra].join(' '))); }
   /* descripción y glosa SIN el nombre de la persona (para que «Céspedes» no sea jardinería) */
-  function conceptoMov(m){ var t=norm([m.desc,m.glosa].join(' ')), c=norm(m.contra); if(c.split(' ').length>=2) t=t.split(c).join(' '); /* solo nombres de personas; «Empresa: Cre» se conserva */ return t.replace(/\b(remitente|beneficiario|empresa)\s*:\s*[\d\-]*/g,' '); }
+  function conceptoMov(m){ var t=arreglar(norm([m.desc,m.glosa].join(' '))), c=norm(m.contra); if(c.split(' ').length>=2) t=t.split(c).join(' '); /* solo nombres de personas; «Empresa: Cre» se conserva */ return t.replace(/\b(remitente|beneficiario|empresa)\s*:\s*[\d\-]*/g,' '); }
   B.textoMov=textoMov;
   function cumple(c,m){ var v=norm(c.v), x;
     if(c.campo==='importe'){ var a=Math.abs(m.imp); if(c.op==='mayor') return a>+c.v; if(c.op==='menor') return a<+c.v; if(c.op==='entre') return a>=+c.v&&a<=+c.v2; if(c.op==='igual') return Math.abs(a-(+c.v))<0.01; return false; }
@@ -28653,6 +28661,10 @@ button.lkrp-b:hover{border-color:#1E4E86}
     /* importe igual a la expensa del condominio (o a varias expensas): en este edificio casi siempre es expensa */
     if(m.tipo==='ingreso'&&!cp&&!co){ var EX=B.expensas(), imp=Math.abs(m.imp), hit=null; Object.keys(EX).forEach(function(v){ v=+v; for(var q=1;q<=12;q++){ if(Math.abs(v*q-imp)<0.01){ if(!hit||q<hit.q||(q===hit.q&&EX[v]>EX[hit.v])) hit={v:v,q:q}; break; } } });
       if(hit){ var cf=hit.q===1?78:hit.q<=4?66:60; C.push({src:'monto',cat:'Expensas',sub:'Expensas mensuales',proyecto:'',centro:'',concepto:'',conf:cf,score:cf,expl:'Importe igual a '+(hit.q===1?'la expensa del condominio ('+num(hit.v)+')':hit.q+' expensas de '+num(hit.v))}); } }
+    /* el destino manda: «gasolina para trabajo de jardinería» es jardinería, no combustible */
+    var dest=(conceptoMov(m).match(/\bpara\s+(?:el|la|los|las)?\s*(.{4,80})$/)||[])[1];
+    if(dest){ C.forEach(function(c){ if(c.src!=='regla'||!c.r) return; var hit=(c.r.conds||[]).some(function(cd){ if(cd.campo!=='concepto'&&cd.campo!=='texto'&&cd.campo!=='glosa') return false; try{ return cd.op==='regex'?new RegExp(cd.v,'i').test(dest):dest.indexOf(norm(cd.v))>=0; }catch(e){ return false; } });
+      if(hit){ c.score+=15; c.expl+=' (por el destino: «para '+dest.trim()+'»)'; } }); }
     /* la descripción y la glosa mandan: si dicen qué es, el nombre de la persona y su historial no pueden contradecirlas */
     var hayDesc=C.some(function(c){ return c.base==='desc'; });
     /* una regla que solo mira el nombre no se aplica si la glosa dice algo concreto (puede ser otra cosa) */
@@ -29455,7 +29467,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261208163144'; window.LUKA_BUILD=B;
+(function(){ var B='20261208164112'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
