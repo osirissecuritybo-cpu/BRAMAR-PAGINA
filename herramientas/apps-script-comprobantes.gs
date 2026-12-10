@@ -574,6 +574,7 @@ function luka_(d) {
     return json({ ok: true, anulaciones: out });
   }
   if (a === 'lk_crono') return lkCrono_(u, d);
+  if (a === 'lk_ia') return lkIA_(u, d);
   if (u.rol !== 'admin') return json({ ok: false, error: 'Solo un administrador puede hacer esto.' });
   if (a === 'lk_actividad') {
     const sh = lkHojaLog_(), n = sh.getLastRow();
@@ -1577,3 +1578,136 @@ function lkPub_(u, d) {
     } finally { lock.releaseLock(); }
   } catch (e) { return json({ ok: false, error: String(e.message || e) }); }
 }
+
+/* =====================================================================
+   LECTURA DE COMPROBANTES CON INTELIGENCIA ARTIFICIAL (Banco y auditoría)
+   ---------------------------------------------------------------------
+   LUKA envía la foto de una factura, recibo o nota de venta; este servidor
+   la guarda en Drive (LUKA Datos / Comprobantes / EDIFICIO / AAAA-MM) y, si
+   hay una clave configurada, la lee con Claude (visión) y devuelve los datos
+   estructurados: fecha, proveedor, número, ítems (cantidad, descripción,
+   precio unitario, total), subtotal, descuentos, impuestos y total, cada uno
+   con su nivel de confianza.
+   Para activarla (una sola vez):
+     1. Cree una clave en https://console.anthropic.com (API Keys).
+     2. En este proyecto de Apps Script: Configuración del proyecto (engranaje)
+        → Propiedades de la secuencia de comandos → Agregar propiedad:
+          ANTHROPIC_API_KEY = (la clave)
+        Opcional: IA_MODELO = claude-sonnet-5-5 (predeterminado)
+     3. Implementar → Administrar implementaciones → editar → Nueva versión.
+   La clave nunca sale del servidor: LUKA no la ve ni la guarda.
+   ===================================================================== */
+const IA_MODELO_DEF = 'claude-sonnet-5-5';
+const IA_MAX_B64 = 8 * 1024 * 1024;
+function iaClave_() { return lkProps_().getProperty('ANTHROPIC_API_KEY') || ''; }
+function iaModelo_() { return lkProps_().getProperty('IA_MODELO') || IA_MODELO_DEF; }
+function iaUso_(sumar) {
+  const k = 'IA_USO_' + Utilities.formatDate(new Date(), 'America/La_Paz', 'yyyy-MM'); const n = Number(lkProps_().getProperty(k) || 0) + (sumar || 0);
+  if (sumar) lkProps_().setProperty(k, String(n)); return n;
+}
+function iaCarpeta_(id, nombre) {
+  const raiz = carpeta_(lkCarpeta_(), 'Comprobantes');
+  return carpeta_(carpeta_(raiz, limpiar_(nombre || id) + ' (' + id + ')'), Utilities.formatDate(new Date(), 'America/La_Paz', 'yyyy-MM'));
+}
+function iaFotoPermitida_(u, file) {
+  // la foto debe estar dentro de LUKA Datos / Comprobantes / "... (id)" de un edificio que el usuario puede ver
+  let p = file.getParents(); if (!p.hasNext()) return false; const mes = p.next(); p = mes.getParents(); if (!p.hasNext()) return false;
+  const ed = p.next(), m = String(ed.getName()).match(/\(([A-Za-z0-9_-]{2,40})\)$/); if (!m || !puedeVer_(u, m[1])) return false;
+  p = ed.getParents(); return p.hasNext() && p.next().getName() === 'Comprobantes';
+}
+const IA_ESQUEMA = (function () {
+  const conf = { type: 'string', enum: ['alta', 'dudosa', 'no_identificado'], description: 'alta: se lee sin duda. dudosa: se lee pero podría estar mal (letra poco clara, tachado, borroso). no_identificado: no aparece o no se puede leer.' };
+  const txt = function (d) { return { type: 'object', properties: { valor: { type: ['string', 'null'], description: d }, confianza: conf }, required: ['valor', 'confianza'] }; };
+  const num = function (d) { return { type: 'object', properties: { valor: { type: ['number', 'null'], description: d }, confianza: conf }, required: ['valor', 'confianza'] }; };
+  return {
+    type: 'object',
+    properties: {
+      legible: { type: 'boolean', description: 'false si la imagen no es un comprobante o no se puede leer.' },
+      tipo: { type: 'string', enum: ['Factura', 'Recibo', 'Nota de venta', 'Proforma', 'Ticket', 'Orden de trabajo', 'Otro'] },
+      fecha: txt('Fecha del documento en formato AAAA-MM-DD. Null si no aparece.'),
+      proveedor: txt('Nombre del proveedor o establecimiento que emite el documento (no el cliente).'),
+      numero: txt('Número del documento tal como aparece impreso (sin ceros a la izquierda no hace falta quitarlos).'),
+      nit: txt('NIT del emisor si aparece.'),
+      moneda: txt('Bs, USD u otra, solo si el documento la indica.'),
+      cliente: txt('Nombre del cliente (Señor/es) si está escrito.'),
+      items: { type: 'array', description: 'Una entrada por cada línea de producto o servicio, en el orden del documento. No incluir líneas de subtotal o total.', items: { type: 'object', properties: {
+        cantidad: num('Cantidad de la línea. Null si no está escrita.'),
+        descripcion: txt('Descripción tal como está escrita, corrigiendo solo la ortografía obvia.'),
+        precio_unitario: num('Precio unitario SOLO si está escrito en la columna P. UNIT. Null si no está: no lo calcule.'),
+        total: num('Importe total de la línea (columna TOTAL o PRECIO PARCIAL). Null si no está.')
+      }, required: ['cantidad', 'descripcion', 'precio_unitario', 'total'] } },
+      subtotal: num('Subtotal escrito, si existe (por ejemplo la suma escrita bajo los ítems antes de ajustes).'),
+      descuento: num('Descuentos o devoluciones (como número positivo), si existen.'),
+      impuestos: num('Impuestos, si aparecen.'),
+      total: num('TOTAL GENERAL del documento tal como está escrito (casilla TOTAL, "Bs. 140.-", o la suma final). Nunca el total de una sola línea.'),
+      saldo: num('Saldo pendiente, si aparece.'),
+      forma_pago: txt('Efectivo, transferencia, QR, cheque, a cuenta, etc., solo si está indicada.'),
+      observaciones: { type: 'string', description: 'Correcciones, tachados, sellos (CANCELADO), textos dudosos o cualquier cosa que el administrador deba revisar. Vacío si nada.' }
+    },
+    required: ['legible', 'tipo', 'fecha', 'proveedor', 'numero', 'nit', 'moneda', 'cliente', 'items', 'subtotal', 'descuento', 'impuestos', 'total', 'saldo', 'forma_pago', 'observaciones']
+  };
+})();
+const IA_INSTRUCCIONES = [
+  'Eres el lector de comprobantes de un administrador de condominios en Santa Cruz, Bolivia. Vas a convertir la foto de un documento comercial (factura, recibo, nota de venta, proforma, ticket u orden de trabajo) en datos exactos.',
+  'Reglas:',
+  '1. Transcribe lo que está escrito; nunca inventes ni completes datos que no aparecen. Si un campo no existe, valor null y confianza no_identificado.',
+  '2. Los importes escritos a mano son lo más importante: léelos con cuidado, dígito por dígito. Si un dígito es ambiguo, da tu mejor lectura con confianza dudosa.',
+  '3. Diferencia el precio unitario (columna P. UNIT. / PRECIO UNIDAD) del total de la línea (TOTAL / PRECIO PARCIAL). Si solo hay un número en la línea, va en total y el precio unitario queda null.',
+  '4. El total general es el de la casilla TOTAL del pie o la suma final escrita. Si el documento tiene un total tachado y otro corregido, usa el corregido y explícalo en observaciones.',
+  '5. No corrijas los números para que cuadren: si la suma de las líneas no da el total, reporta cada valor como está escrito.',
+  '6. Fechas: en Bolivia se escribe día/mes/año. Casillas "DIA MES AÑO" con año de dos cifras (26 = 2026). "Santa Cruz, 29 de 4 de 2026" = 2026-04-29.',
+  '7. Números: "1,540.-" o "1.540" es mil quinientos cuarenta; el guion final significa sin centavos. "2^50" o "2.50" es dos con cincuenta.',
+  '8. Una orden de trabajo o constancia de mantenimiento sin importes: tipo "Orden de trabajo", total null, y describe el trabajo realizado en items (sin importes) u observaciones.',
+  '9. El proveedor es quien emite el documento (membrete o sello), no el cliente. El cliente suele ser el condominio (por ejemplo Limco II).',
+  'Registra el resultado con la herramienta registrar_comprobante.'
+].join('\n');
+function lkIA_(u, d) {
+  const op = d.op || 'estado';
+  if (op === 'estado') return json({ ok: true, ia: !!iaClave_(), modelo: iaModelo_(), usoMes: iaUso_(0) });
+  if (op === 'foto') {
+    let f; try { f = DriveApp.getFileById(String(d.fileId || '')); } catch (e) { return json({ ok: false, error: 'La foto ya no está en Drive.' }); }
+    if (!iaFotoPermitida_(u, f)) return json({ ok: false, error: 'Sin acceso a esta foto.' });
+    const b = f.getBlob(); return json({ ok: true, mime: b.getContentType(), b64: Utilities.base64Encode(b.getBytes()) });
+  }
+  if (op !== 'leer') return json({ ok: false, error: 'Operación desconocida.' });
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(d.id || '') || !puedeVer_(u, d.id)) return json({ ok: false, error: 'Sin acceso a este edificio.' });
+  const b64 = String(d.img || ''); if (!b64 || b64.length > IA_MAX_B64) return json({ ok: false, error: 'La imagen está vacía o es demasiado grande.' });
+  const mime = /^image\/(jpeg|png|webp)$/.test(d.mime || '') ? d.mime : 'image/jpeg';
+  const E = lkEdificios_()[d.id], nombreEd = E ? E.name : d.id;
+  let fileId = '';
+  if (d.guardar !== false) {
+    try {
+      const nom = Utilities.formatDate(new Date(), 'America/La_Paz', 'yyyy-MM-dd HH.mm.ss') + ' ' + limpiar_(d.nombre || 'comprobante').replace(/\.(heic|heif|png|jpe?g|webp|pdf)$/i, '') + '.jpg';
+      fileId = iaCarpeta_(d.id, nombreEd).createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, nom)).getId();
+    } catch (e) { fileId = ''; }
+  }
+  const clave = iaClave_();
+  if (!clave) return json({ ok: true, ia: false, fileId: fileId });
+  const cuerpo = {
+    model: iaModelo_(), max_tokens: 4000,
+    system: IA_INSTRUCCIONES,
+    tools: [{ name: 'registrar_comprobante', description: 'Guarda los datos leídos del comprobante.', input_schema: IA_ESQUEMA }],
+    tool_choice: { type: 'tool', name: 'registrar_comprobante' },
+    messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } },
+      { type: 'text', text: 'Lee este comprobante' + (d.pista ? ' (' + String(d.pista).slice(0, 200) + ')' : '') + ' y regístralo.' }
+    ] }]
+  };
+  let r, txt, codigo;
+  for (let intento = 0; intento < 3; intento++) {
+    r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-api-key': clave, 'anthropic-version': '2023-06-01' }, payload: JSON.stringify(cuerpo) });
+    codigo = r.getResponseCode(); txt = r.getContentText();
+    if (codigo !== 429 && codigo !== 529 && codigo < 500) break;
+    Utilities.sleep(2000 * (intento + 1));
+  }
+  if (codigo !== 200) {
+    const msg = codigo === 401 ? 'La clave de IA no es válida (revise ANTHROPIC_API_KEY en el servidor).' : codigo === 400 && /credit|balance|billing/i.test(txt) ? 'La cuenta de IA no tiene saldo.' : codigo === 429 || codigo === 529 ? 'El servicio de IA está ocupado; intente de nuevo en un momento.' : 'El servicio de IA respondió con un error (' + codigo + ').';
+    return json({ ok: true, ia: true, fileId: fileId, error: msg });
+  }
+  let j; try { j = JSON.parse(txt); } catch (e) { return json({ ok: true, ia: true, fileId: fileId, error: 'Respuesta de IA ilegible.' }); }
+  const t = (j.content || []).filter(function (c) { return c.type === 'tool_use'; })[0];
+  iaUso_(1);
+  return json({ ok: true, ia: true, fileId: fileId, modelo: j.model || iaModelo_(), datos: t ? t.input : null, uso: j.usage || null, error: t ? '' : 'La IA no devolvió datos.' });
+}
+
