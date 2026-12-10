@@ -29732,7 +29732,12 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.fotoURL=fotoURL;
 
   /* ---------- imagen: cargar, achicar y preparar para el OCR ---------- */
-  function cargarImagen(file){ return new Promise(function(res,rej){ var u=URL.createObjectURL(file), im=new Image(); im.onload=function(){ res(im); }; im.onerror=function(){ rej(new Error('No se pudo abrir la imagen')); }; im.src=u; }); }
+  function abrirBlob(blob){ return new Promise(function(res,rej){ var u=URL.createObjectURL(blob), im=new Image(); im.onload=function(){ res(im); }; im.onerror=function(){ rej(new Error('No se pudo abrir la imagen')); }; im.src=u; }); }
+  /* fotos del iPhone (HEIC/HEIF): el navegador de la computadora no las abre; se convierten a JPG aquí mismo */
+  function esHeic(f){ return /hei[cf]$/i.test(f.type||'')||/\.hei[cf]$/i.test(f.name||''); }
+  function deHeic(file){ return window.loadLib('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js').then(function(){ return heic2any({blob:file,toType:'image/jpeg',quality:0.9}); }).then(function(b){ return abrirBlob(Array.isArray(b)?b[0]:b); }); }
+  function cargarImagen(file){ if(esHeic(file)) return abrirBlob(file).catch(function(){ return deHeic(file); }).catch(function(){ throw new Error('No se pudo convertir la foto HEIC'); });
+    return abrirBlob(file).catch(function(e){ return deHeic(file).catch(function(){ throw e; }); }); }
   function pdfACanvas(file){ return window.ensurePdfLib().then(function(){ return file.arrayBuffer(); }).then(function(buf){ return pdfjsLib.getDocument({data:buf}).promise; }).then(function(pdf){ return pdf.getPage(1); }).then(function(pg){
       var vp=pg.getViewport({scale:2.5}), c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; return pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise.then(function(){ return c; }); }); }
   function aCanvas(src,maxLado){ var w=src.naturalWidth||src.width, h=src.naturalHeight||src.height, k=Math.min(1,maxLado/Math.max(w,h)), c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c; }
@@ -29875,14 +29880,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var V=L.filter(function(x){ if(FC.est&&estadoComp(x)!==FC.est&&!(FC.est==='revisar'&&x.estado==='revisar')) return false; if(FC.mes&&(x.fecha||'').slice(0,7)!==FC.mes) return false;
       if(FC.q&&norm([x.proveedor,x.numero,x.nit,x.concepto,x.cat,x.sub,(x.items||[]).map(function(i){ return i.desc; }).join(' '),num(x.total)].join(' ')).indexOf(norm(FC.q))<0) return false; return true; });
     c.innerHTML='<div class="lba-card2"><h3>Subir fotos de facturas o recibos</h3><p class="lba-mut">Puede elegir varias a la vez (fotos del celular o PDF). LUKA lee lo impreso (proveedor, número, facturas de caja) y busca el pago en el extracto. En las notas escritas a mano escriba la fecha mirando la foto y elija el pago del banco de esos días: «Revisar uno por uno» las pasa en fila.</p>'+
-      '<label class="lba-drop" id="cp-drop"><input type="file" id="cp-file" accept="image/*,application/pdf" multiple><b>Elegir fotos o PDF</b><span>o arrastrarlos aquí</span></label><p class="lba-msg" id="cp-msg"></p></div>'+
+      '<label class="lba-drop" id="cp-drop"><input type="file" id="cp-file" accept="image/*,.heic,.heif,application/pdf" multiple><b>Elegir fotos o PDF</b><span>o arrastrarlos aquí</span></label><p class="lba-msg" id="cp-msg"></p></div>'+
       '<div class="lba-kpi chico"><div><span>Comprobantes</span><b>'+L.length+'</b><small>'+money(tot)+'</small></div><div><span>Con pago del banco</span><b>'+nA+'</b></div><div class="'+(nR?'alerta':'')+'"><span>Por revisar</span><b>'+nR+'</b></div><div><span>Sin pago en el banco</span><b>'+nL+'</b></div></div>'+
       '<div class="lba-fil"><input type="search" id="cp-q" placeholder="Buscar proveedor, número, ítem, monto…" value="'+esc(FC.q)+'"><select id="cp-est">'+opt('','Todos',FC.est)+opt('revisar','Por revisar',FC.est)+opt('asig','Con pago del banco',FC.est)+opt('libre','Sin pago en el banco',FC.est)+'</select>'+
         '<select id="cp-mes">'+opt('','Todos los meses',FC.mes)+Object.keys(meses).sort().reverse().map(function(k){ return opt(k,mesTxt(k),FC.mes); }).join('')+'</select>'+(nR?'<button type="button" class="btn primary" id="cp-rev">Revisar uno por uno ('+nR+')</button>':'')+'<button type="button" class="btn" id="cp-cont">Contabilizar</button><button type="button" class="btn" id="cp-xls">Excel</button></div>'+
       '<div id="cp-res"></div><div class="lba-cps" id="cp-l">'+(V.length?V.map(tarjeta).join(''):'<div class="lba-empty"><b>'+(L.length?'Nada con estos filtros':'Todavía no hay comprobantes')+'</b>'+(L.length?'':'Suba las fotos de las facturas y recibos de los gastos del edificio.')+'</div>')+'</div>';
     var go=function(fs){ if(!fs||!fs.length) return; var msg=$('cp-msg'); msg.style.color='#0B2440'; msg.textContent='Preparando el lector de texto (la primera vez tarda un poco)…';
       B.subirComps(fs,function(t){ msg.textContent=t; }).then(function(r){ var err=r.hechos.filter(function(x){ return x.error; }); B.toast((r.hechos.length-err.length)+' comprobantes leídos'+(r.asignados?', '+r.asignados+' asignados a pagos del banco':'')+'. Revíselos.','success'); PANT.comp(c);
-        if(err.length){ var m2=$('cp-msg'); m2.style.color='#B42318'; m2.textContent='No se pudieron leer: '+err.map(function(e){ return e.error; }).join(' · '); } }).catch(function(e){ msg.style.color='#B42318'; msg.textContent='No se pudo leer: '+(e.message||e); }); };
+        if(err.length){ var m2=$('cp-msg'); m2.style.color='#B42318'; m2.textContent='No se pudieron leer '+err.length+(err.length===1?' archivo: ':' archivos: ')+err.slice(0,5).map(function(e){ return e.error; }).join(' · ')+(err.length>5?' · y '+(err.length-5)+' más':''); } }).catch(function(e){ msg.style.color='#B42318'; msg.textContent='No se pudo leer: '+(e.message||e); }); };
     $('cp-file').onchange=function(){ go(this.files); };
     var dz=$('cp-drop'); dz.ondragover=function(e){ e.preventDefault(); dz.classList.add('on'); }; dz.ondragleave=function(){ dz.classList.remove('on'); }; dz.ondrop=function(e){ e.preventDefault(); dz.classList.remove('on'); go(e.dataTransfer.files); };
     var t; $('cp-q').oninput=function(){ var v=this.value; clearTimeout(t); t=setTimeout(function(){ FC.q=v; PANT.comp(c); var q=$('cp-q'); q.focus(); q.setSelectionRange(v.length,v.length); },250); };
@@ -29978,7 +29983,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261210164205'; window.LUKA_BUILD=B;
+(function(){ var B='20261210164631'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
