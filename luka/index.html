@@ -28120,7 +28120,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba-ov .lba-pos small{display:block;font-size:12px;color:#5B6B7F;margin-top:2px}
 #lba-ov .lba-hist{font-size:12.5px;color:#5B6B7F;background:#F6F8FB;border-radius:10px;padding:10px 12px;max-height:200px;overflow:auto}
 @media (max-width:900px){
-  #lba .lba-tabs{flex-wrap:nowrap}
+  #lba .lba-tabs{flex-wrap:wrap;overflow:visible}
+  #lba .lba-tabs button{padding:0 10px;font-size:13.5px}
   #lba .lba-card{padding:14px 14px 24px}
   #lba .lba-kpi{grid-template-columns:1fr 1fr}
   #lba .lba-2,#lba .lba-reps{grid-template-columns:1fr}
@@ -28886,19 +28887,20 @@ button.lkrp-b:hover{border-color:#1E4E86}
       '<div class="sal"><span>Saldo al cierre del mes</span><b>'+(sd.fin==null?'–':money(sd.fin))+'</b><small class="v n">'+(varias?'Elija una cuenta para ver el saldo':sd.ini!=null&&sd.fin!=null?(Math.abs(r2(sd.ini+T.i-T.e)-sd.fin)<0.01?'Saldo inicial + ingresos − gastos':'No cuadra por '+money(r2(sd.ini+T.i-T.e-sd.fin))):'')+'</small></div></div>'+
       '<div class="lba-h-gw"><div class="lba-h-ley"><span><i class="bi"></i>Ingresos</span><span><i class="be"></i>Gastos</span><span>Abajo: superávit (+) o déficit (−)</span></div>'+graf+'</div></section>'; }
   PANT.resumen=function(c){ var b=B.D();
-    if(!b.movs.length){ c.innerHTML='<div class="lba-empty"><b>Todavía no hay movimientos</b>Importe el primer extracto del banco (PDF, Excel o CSV). LUKA lee cada movimiento, comprueba los saldos y sugiere la clasificación.<br><button type="button" class="btn primary" id="lba-go-imp">Importar extracto</button></div>'; $('lba-go-imp').onclick=function(){ S.tab='importar'; pintar(); }; return; }
+    if(!b.movs.length){ c.innerHTML='<div class="lba-empty"><b>Todavía no hay movimientos</b>Importe el primer extracto del banco (PDF, Excel o CSV). LUKA lee cada movimiento, comprueba los saldos y sugiere la clasificación.<br><button type="button" class="btn primary" id="lba-go-imp">Importar extracto</button> <button type="button" class="btn" id="lba-go-cp">Subir recibos y facturas</button></div>'; $('lba-go-imp').onclick=function(){ S.tab='importar'; pintar(); }; $('lba-go-cp').onclick=function(){ S.tab='comp'; pintar(); }; return; }
     var L=movsPeriodo(), I=L.filter(function(m){ return m.tipo==='ingreso'; }), E=L.filter(function(m){ return m.tipo==='egreso'; }), ti=r2(I.reduce(function(s,m){ return s+m.imp; },0)), te=r2(E.reduce(function(s,m){ return s-m.imp; },0));
     var cuentas=b.cuentas.length>1&&!S.f.cuenta, sd=cuentas?{ini:null,fin:null}:saldos(L);
     var cl=L.filter(function(m){ return m.estado==='clasificado'; }).length, pe=L.filter(function(m){ return m.estado==='pendiente'||m.estado==='sugerido'; }).length, ob=L.filter(function(m){ return m.estado==='observado'; }).length;
     var exU=ultimoEx(), XU=exU&&B.sinPareja?B.sinPareja(exU):null;
     var avisoSP=XU&&(XU.dep.length||XU.rec.length)?'<div class="lba-aviso"><span>Banco frente a LUKA ('+fCorta(exU.desde)+' al '+fCorta(exU.hasta)+'): <b>'+XU.dep.length+'</b> depósitos de expensas sin recibo ('+money(XU.tDep)+') · <b>'+XU.rec.length+'</b> recibos sin depósito ('+money(r2(XU.tRec+XU.tEf))+')</span> <button type="button" class="btn primary" id="lba-versp">Ver las listas</button></div>':'';
-    c.innerHTML=heroMes()+avisoSP+'<div class="lba-bar1">'+barraPeriodo()+selCuenta()+'</div>'+
+    c.innerHTML='<div class="lba-aviso"><span>Fotos de recibos, facturas y notas de venta: súbalas y asígnelas a los pagos del banco.</span><button type="button" class="btn primary" id="lba-vercp">Subir recibos y facturas</button></div>'+heroMes()+avisoSP+'<div class="lba-bar1">'+barraPeriodo()+selCuenta()+'</div>'+
       (cuentas?'<p class="lba-aviso">Hay '+b.cuentas.length+' cuentas: elija una para ver su saldo inicial y final.</p>':'')+
       '<div class="lba-kpi"><div><span>Saldo inicial</span><b>'+(sd.ini==null?'–':money(sd.ini))+'</b></div><div><span>Ingresos</span><b class="in">'+money(ti)+'</b><small>'+I.length+' operaciones</small></div><div><span>Egresos</span><b>'+money(te)+'</b><small>'+E.length+' operaciones</small></div><div><span>Saldo final</span><b>'+(sd.fin==null?'–':money(sd.fin))+'</b>'+(sd.ini!=null&&sd.fin!=null?'<small>'+(Math.abs(r2(sd.ini+ti-te)-sd.fin)<0.01?'Cuadra con ingresos y egresos':'Diferencia '+money(r2(sd.ini+ti-te-sd.fin)))+'</small>':'')+'</div></div>'+
       '<div class="lba-kpi chico"><div><span>Operaciones</span><b>'+L.length+'</b></div><div data-ir="clasificado"><span>Clasificados</span><b>'+cl+'</b></div><div data-ir="porclasificar" class="'+(pe?'alerta':'')+'"><span>Por clasificar</span><b>'+pe+'</b></div><div data-ir="observado"><span>Observados</span><b>'+ob+'</b></div></div>'+
       '<div class="lba-2"><section><h3>Ingresos por categoría</h3>'+barras(sumaPor(I,'cat'),ti,'ingreso|cat')+'</section><section><h3>Egresos por categoría</h3>'+barras(sumaPor(E,'cat'),te,'egreso|cat')+'</section></div>'+
       '<div class="lba-2"><section><h3>Gastos por proyecto</h3>'+barras(sumaPor(E,function(m){ var p=B.proyecto(m.proyecto); return p?p.nombre:''; }),te,'egreso|proy')+'</section><section><h3>Gastos por centro de costo</h3>'+barras(sumaPor(E,'centro'),te,'egreso|centro')+'</section></div>';
     enlazarPeriodo(); enlazarCuenta();
+    if($('lba-vercp')) $('lba-vercp').onclick=function(){ S.tab='comp'; pintar(); window.scrollTo(0,0); };
     if($('lba-versp')) $('lba-versp').onclick=function(){ S.tab='sinp'; pintar(); window.scrollTo(0,0); };
     c.querySelectorAll('[data-hm]').forEach(function(x){ x.onclick=function(){ if(!x.dataset.hm) return; S.mesR=x.dataset.hm; PANT.resumen(c); }; });
     c.querySelectorAll('.lba-h-g .col').forEach(function(x,i){ x.onclick=function(){ var t=x.getAttribute('title'); var ms=mesesConDatos(); var k=S.mesR, j=5-i; var y=+k.slice(0,4), m=+k.slice(5,7)-j; while(m<1){ m+=12; y--; } var kk=y+'-'+String(m).padStart(2,'0'); if(ms.indexOf(kk)>=0){ S.mesR=kk; PANT.resumen(c); } }; });
@@ -29976,7 +29978,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261210163901'; window.LUKA_BUILD=B;
+(function(){ var B='20261210164205'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
