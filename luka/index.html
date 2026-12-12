@@ -29702,7 +29702,21 @@ button.lkrp-b:hover{border-color:#1E4E86}
       set('pf-monto',Math.abs(m.imp)); set('pf-fecha',m.fecha);
       var met=/\bqr\b/i.test((m.desc||'')+' '+(m.glosa||''))?'QR':'Transferencia', op=[].filter.call(document.querySelectorAll('#pf-metodo-group .radio-opt'),function(o){ var i=o.querySelector('input'); return i&&i.value===met; })[0]; if(op){ op.click(); var i=op.querySelector('input'); if(i) i.checked=true; }
       var obs=document.getElementById('pf-obs'); if(obs&&!obs.value) obs.value=('Banco '+B.fCorta(m.fecha)+(m.hora?' '+m.hora:'')+(m.contra?' · '+B.titulo(m.contra):'')+(m.glosa?' · '+m.glosa:'')).slice(0,180);
-      B.toast('Revise los meses que se pagan y guarde el recibo. Luego vuelva a Banco y auditoría.','info'); },250); };
+      /* pagos de antes del sistema: recibo digital sin número (el número del talonario se pone después, a mano) */
+      var inp=document.getElementById('pf-recibo-no'), pri=B.primerReciboNumerado(), sn=!!(pri&&m.fecha<pri);
+      if(inp&&!document.getElementById('pf-sn')){ var box=document.createElement('label'); box.id='pf-sn'; box.style.cssText='display:flex;align-items:center;gap:8px;min-height:44px;font-size:13.5px;cursor:pointer;margin-top:4px';
+        box.innerHTML='<input type="checkbox" style="width:18px;height:18px;accent-color:#0B2440"'+(sn?' checked':'')+'> Recibo sin número (el N° del talonario se pone después)'; inp.parentNode.appendChild(box);
+        var sug=inp.value, ap=function(on){ if(on){ if(inp.value!=='S/N') sug=inp.value; inp.value='S/N'; inp.readOnly=true; } else { inp.value=sug; inp.readOnly=false; } inp.dispatchEvent(new Event('input',{bubbles:true})); };
+        box.querySelector('input').onchange=function(){ ap(this.checked); }; if(sn) ap(true); }
+      B.toast(sn?'Pago anterior al sistema: el recibo digital se guarda sin número. Revise los meses y guarde.':'Revise los meses que se pagan y guarde el recibo. Luego vuelva a Banco y auditoría.','info'); },250); };
+  /* fecha del primer recibo de LUKA con número: lo anterior se registró después, desde el extracto */
+  B.primerReciboNumerado=function(){ var f=''; (DATA.deptos||[]).forEach(function(d){ (d.pagos_registrados||[]).forEach(function(p){ if(!p||!/\d/.test(String(p.recibo_no||''))) return; var x=String(p.fecha||'').slice(0,10); if(x&&(!f||x<f)) f=x; }); }); return f; };
+  /* un recibo «S/N» no mueve el correlativo del talonario */
+  (function envolverSN(){ if(window.__lkSNw) return; if(typeof window.registrarPago!=='function'){ setTimeout(envolverSN,500); return; } window.__lkSNw=1; var rp0=window.registrarPago;
+    var w=function(d,monto,metodo,fecha,recibido,obs,reciboNo){ var sn=String(reciboNo||'').trim().toUpperCase()==='S/N', c0=DATA.receiptCounter, r=rp0.apply(this,arguments);
+      if(sn){ DATA.receiptCounter=c0; try{ var L=(d&&d.pagos_registrados)||[], p=L[L.length-1]; if(p&&String(p.recibo_no).toUpperCase()==='S/N'){ p.sinNumero=true; p.origen='Banco y auditoría'; } }catch(e){} }
+      return r; };
+    for(var k in rp0) if(Object.prototype.hasOwnProperty.call(rp0,k)) w[k]=rp0[k]; window.registrarPago=w; try{ registrarPago=w; }catch(e){} })();
   B.refrescar=function(){ var v=$('view-banco'); if(!v||v.style.display==='none') return; if($('lba-l')&&(S.tab==='movs'||S.tab==='pend'||S.tab==='ing'||S.tab==='egr')){ var y=window.scrollY; PANT[S.tab]($('lba-c')); window.scrollTo(0,y); } else pintar(); };
 
   /* ---------------- importar ---------------- */
@@ -30687,7 +30701,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261212122740'; window.LUKA_BUILD=B;
+(function(){ var B='20261212124736'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
