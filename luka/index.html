@@ -28239,7 +28239,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function quien(){ try{ var u=window.lukaUsuario&&window.lukaUsuario(); return (u&&(u.nombre||u.usuario))||''; }catch(e){ return ''; } }
   function nid(p){ return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
   function r2(n){ return Math.round((+n||0)*100)/100; }
-  function norm(s){ return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim(); }
+  var _nm=new Map(); function norm(s){ var k=String(s==null?'':s), v=_nm.get(k); if(v!==undefined) return v; v=k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();; if(_nm.size>40000) _nm.clear(); _nm.set(k,v); return v; }
   var MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   var MES3={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,set:9,oct:10,nov:11,dic:12,jan:1,apr:4,aug:8,dec:12};
   function hoy(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -28393,7 +28393,9 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.catsDe=function(tipo){ return (D().cats[tipo]||[]).map(function(c){ return c.n; }); };
 
   /* catálogo de departamentos de LUKA (con bloque y nombres conocidos) */
-  B.deptos=function(){ var L=[], seen={}; try{ (DATA.deptos||[]).forEach(function(d){ var k=nd(d.depto); if(!k||seen[k]) return; seen[k]=1;
+  var _dc={t:0,n:-1,v:null};
+  B.deptos=function(){ var now=Date.now(), n=(DATA.deptos||[]).length; if(_dc.v&&now-_dc.t<2000&&_dc.n===n) return _dc.v; _dc={t:now,n:n,v:deptosCalc()}; return _dc.v; };
+  function deptosCalc(){ var L=[], seen={}; try{ (DATA.deptos||[]).forEach(function(d){ var k=nd(d.depto); if(!k||seen[k]) return; seen[k]=1;
       var a=((DATA.config.portal||{}).deptos||{})[k]||{}, blq=d.bloque||((k.match(/[A-Z]$/)||[''])[0]);
       L.push({k:k,depto:String(d.depto),bloque:blq?String(blq).toUpperCase():'',prop:(a.propietario||'').trim(),inq:(a.inquilino||'').trim()}); }); }catch(e){}
     return L.sort(function(a,b){ return a.k.localeCompare(b.k,'es',{numeric:true}); }); };
@@ -28624,7 +28626,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.CAMPO=CAMPO; B.OP=OP;
 
   /* departamentos que aparecen escritos en la glosa: solo los que existen en el catálogo del edificio */
-  B.detectarDeptos=function(m){ var cat={}, out=[]; B.deptos().forEach(function(d){ cat[d.k]=d; });
+  var _cat={v:null,src:null};
+  B.detectarDeptos=function(m){ var out=[], DL=B.deptos(); if(_cat.src!==DL){ var c0={}; DL.forEach(function(d){ c0[d.k]=d; }); _cat={v:c0,src:DL}; } var cat=_cat.v;
     var t=' '+[m.desc,m.glosa].join(' ').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')+' ';
     var add=function(k){ if(cat[k]&&out.indexOf(k)<0) out.push(k); };
     var rx=/(?:^|[^0-9])(?:DEPTO|DPTO|DEPARTAMENTO|DEP|DTO|D)?\.?\s*(\d{1,4})\s*[-\/ ]?\s*([A-H])(?![A-Z0-9])/g, x;
@@ -28637,7 +28640,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     rx=/(?:DEPTO|DPTO|DEPARTAMENTO|DEP)\.?\s*(\d{2,4})(?![0-9A-Z])/g; while((x=rx.exec(t))){ add(x[1]); }
     return out; };
   /* nombres: remitente que coincide con propietario, inquilino o un nombre ya asociado a un depto */
-  function tokensNom(s){ return norm(s).replace(/[^a-z ]/g,' ').split(' ').filter(function(w){ return w.length>2&&['del','los','las','srl','ltda'].indexOf(w)<0; }); }
+  var _tk=new Map(); function tokensNom(s){ var k=String(s==null?'':s), v=_tk.get(k); if(v) return v; v=norm(k).replace(/[^a-z ]/g,' ').split(' ').filter(function(w){ return w.length>2&&['del','los','las','srl','ltda'].indexOf(w)<0; }); if(_tk.size>20000) _tk.clear(); _tk.set(k,v); return v; }
   /* nombres de pila muy comunes: coincidir solo en ellos («Ana María», «Carmen Virginia») no identifica a nadie */
   var PILA=' maria ana carmen rosa rosario jose juan luis carlos jorge pedro mario miguel angel antonio francisco manuel jesus david daniel fernando ricardo roberto eduardo alejandro sergio raul victor hugo oscar javier julio cesar marco marcos pablo rafael ramon alberto alfredo andres diego gabriel gustavo hector ivan jaime joaquin lucas martin nelson patricia paola veronica virginia silvia sandra monica laura lucia elena isabel teresa beatriz claudia cristina gabriela daniela andrea alejandra fernanda carla karla karen jessica ximena natalia valeria mariana camila sofia julia rocio gloria martha marta susana lourdes norma nancy ruth sonia blanca eva elva olga liliana adriana carolina vanessa vania wilma wilson freddy edwin edson grover ronald richard rodrigo mauricio marcelo gonzalo rene ruben samuel simon tomas william wilfredo yolanda zulema dolores mercedes pilar luz fatima guadalupe margarita estela del de la ';
   function tokIgual(a,b){ return a===b||(a.length>=4&&b.length>=4&&(a.indexOf(b)===0||b.indexOf(a)===0)); }
@@ -28674,7 +28677,13 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.detectarPeriodo=function(m){ var L=B.mesesTexto(m); return L.length===1?L[0]:''; };
   /* pagos de LUKA (QR, transferencia, depósito) que corresponden al ingreso */
   /* pagos registrados en LUKA. Los de efectivo solo sirven de pista (nunca se confirman solos) */
-  B.pagosBanco=function(conEfectivo){ var L=[]; try{ (DATA.deptos||[]).forEach(function(d){ (d.pagos_registrados||[]).forEach(function(p){ if(p.anulado) return; var ef=/efectivo/i.test(p.metodo||''); if(ef&&!conEfectivo) return; L.push({p:p,depto:nd(d.depto),ef:ef}); }); }); }catch(e){} return L; };
+  var _pb={};
+  B.pagosBanco=function(conEfectivo){ var now=Date.now(), n=0, kk=conEfectivo?'e':'s'; try{ (DATA.deptos||[]).forEach(function(d){ n+=(d.pagos_registrados||[]).length; }); }catch(e){}
+    var c=_pb[kk]; if(c&&now-c.t<2000&&c.n===n) return c.v; var v=pagosBancoCalc(conEfectivo); _pb[kk]={t:now,n:n,v:v}; return v; };
+  function pagosBancoCalc(conEfectivo){ var L=[]; try{ (DATA.deptos||[]).forEach(function(d){ var k=nd(d.depto); (d.pagos_registrados||[]).forEach(function(p){ if(p.anulado) return; var ef=/efectivo/i.test(p.metodo||''); if(ef&&!conEfectivo) return; L.push({p:p,depto:k,ef:ef}); }); }); }catch(e){} return L; };
+  /* día como número (para comparar fechas sin crear objetos Date en cada vuelta) */
+  function diaNum(f){ f=String(f||''); var y=+f.slice(0,4), mo=+f.slice(5,7), d=+f.slice(8,10); return y&&mo&&d?Math.round(Date.UTC(y,mo-1,d)/864e5):NaN; }
+  B.diaNum=diaNum;
   function difDias(m,p){ return Math.round((new Date(m.fecha)-new Date(String(p.fecha).slice(0,10)))/864e5); }
   B.difDias=difDias;
   /* expensa de cada depto en LUKA (el monto que pagan normalmente) */
@@ -28696,8 +28705,10 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if((b.depositantes||[]).some(function(n){ return B.mismoNombre(n,m.contra)||norm(n)===norm(m.contra); })) return true;
     return !!depositantesFrecuentes(m.cuenta)[norm(m.contra)]; };
   /* números de transacción anotados en el recibo (Obs.): «N - 2P51099749», «2P23448768 - 2P23468425» */
-  B.codigosObs=function(obs){ return (norm(obs||'').match(/[a-z0-9]{6,}/g)||[]).filter(function(w){ return (w.match(/\d/g)||[]).length>=6; }); };
-  function codigoEnGlosa(p,m){ var cs=B.codigosObs(p.obs); if(!cs.length) return ''; var w=norm([m.desc,m.glosa].join(' ')).split(/[^a-z0-9]+/).filter(function(x){ return x.length>=6; });
+  var _co=new Map(), _gw=new Map();
+  B.codigosObs=function(obs){ var k=String(obs||''), v=_co.get(k); if(v) return v; v=(norm(k).match(/[a-z0-9]{6,}/g)||[]).filter(function(w){ return (w.match(/\d/g)||[]).length>=6; }); if(_co.size>20000) _co.clear(); _co.set(k,v); return v; };
+  function palabrasGlosa(m){ var k=(m.desc||'')+' '+(m.glosa||''), v=_gw.get(k); if(v) return v; v=norm(k).split(/[^a-z0-9]+/).filter(function(x){ return x.length>=6; }); if(_gw.size>20000) _gw.clear(); _gw.set(k,v); return v; }
+  function codigoEnGlosa(p,m){ var cs=B.codigosObs(p.obs); if(!cs.length) return ''; var w=palabrasGlosa(m);
     for(var i=0;i<cs.length;i++){ var c=cs[i], runs=c.match(/\d{7,}/g)||[]; if(w.some(function(x){ return x===c||runs.some(function(rn){ return x.indexOf(rn)>=0; })||(x.length>=7&&/\d{7}/.test(x)&&c.indexOf(x)>=0); })) return c; } return ''; }
   B.codigoEnGlosa=codigoEnGlosa;
   /* partes de un recibo que pueden llegar en depósitos separados: la expensa, el ascensor, cada cargo y "todo lo que no es expensa" */
@@ -28728,7 +28739,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
      · un recibo en EFECTIVO del depto escrito en la glosa, cobrado hasta 40 días antes y depositado por el titular de la cuenta.
      Un depósito por varios deptos se cruza con un recibo de cada uno si la suma da exacta. */
   B.cruzarPago=function(m,usados){ if(m.tipo!=='ingreso') return null; var t=norm([m.desc,m.glosa].join(' ')).replace(/[^a-z0-9]/g,''), dd=B.detectarDeptos(m), imp=Math.abs(m.imp), tit=B.esTitular(m);
-    var P0=B.pagosBanco(true).filter(function(x){ if(usados&&usados[x.p.id]) return false; var df=difDias(m,x.p); return x.ef?(df>=-7&&df<=60):(df>=-3&&df<=10); });
+    var md=diaNum(m.fecha), P0=B.pagosBanco(true).filter(function(x){ if(usados&&usados[x.p.id]) return false; var df=md-diaNum(x.p.fecha); return x.ef?(df>=-7&&df<=60):(df>=-3&&df<=10); });
     /* P: recibos libres (para el importe completo). PP: también los ya pagados en parte (para lo que falta) */
     var P=P0.filter(function(x){ return !(usados&&usados['~'+x.p.id]); }), PP=P0;
     var igual=P.filter(function(x){ return Math.abs((+x.p.monto||0)-imp)<0.01; }), banco=igual.filter(function(x){ return !x.ef&&difDias(m,x.p)<=10; });
@@ -28956,7 +28967,15 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.filtrar=filtrar;
 
   /* ---------------- armazón ---------------- */
-  function vista(){ var v=$('view-banco'), ref=$('view-inventario')||$('view-cajachica'); if(v&&ref&&v.parentNode!==ref.parentNode) ref.parentNode.appendChild(v); if(!B.D()) return; try{ var ne=B.enlazarTodos(); if(ne) B.guardar(ne+(ne===1?' movimiento ya clasificado quedó enlazado':' movimientos ya clasificados quedaron enlazados')+' con su recibo de LUKA'); }catch(e){} if(B._avisoMig){ var nm=B._avisoMig; B._avisoMig=0; B.guardar(nm+(nm===1?' movimiento de focos o electricidad pasó':' movimientos de focos o electricidad pasaron')+' a «Electricidad e iluminación»'); } try{ var n=autoCruce(B.D().movs.filter(function(m){ return m.estado!=='clasificado'; }),true); if(n){ B.guardar(resumenCruce()); } }catch(e){ try{ console.error('[LUKA banco]',e); }catch(_){} } pintar(); }
+  /* el cruce automático solo se repite si cambió algo (movimientos, recibos, reservas, reglas…); y se hace después de mostrar la pantalla */
+  var _firma='';
+  function firmaCruce(){ var b=B.D(), nc=0, np=0; b.movs.forEach(function(m){ if(m.estado==='clasificado') nc++; }); try{ (DATA.deptos||[]).forEach(function(d){ np+=(d.pagos_registrados||[]).length; }); }catch(e){}
+    return [b.movs.length,nc,np,(DATA.reservasSociales||[]).length,(DATA.diario||[]).length,b.reglas.length,Object.keys(b.alias||{}).length,(b.depositantes||[]).length].join('|'); }
+  function vista(){ var v=$('view-banco'), ref=$('view-inventario')||$('view-cajachica'); if(v&&ref&&v.parentNode!==ref.parentNode) ref.parentNode.appendChild(v); if(!B.D()) return;
+    if(B._avisoMig){ var nm=B._avisoMig; B._avisoMig=0; B.guardar(nm+(nm===1?' movimiento de focos o electricidad pasó':' movimientos de focos o electricidad pasaron')+' a «Electricidad e iluminación»'); }
+    pintar(); if(firmaCruce()===_firma) return;
+    setTimeout(function(){ var ne=0, n=0; try{ ne=B.enlazarTodos(); }catch(e){} try{ n=autoCruce(B.D().movs.filter(function(m){ return m.estado!=='clasificado'; }),true); }catch(e){ try{ console.error('[LUKA banco]',e); }catch(_){} }
+      _firma=firmaCruce(); if(ne||n){ B.guardar([n?resumenCruce():'',ne?ne+(ne===1?' movimiento ya clasificado quedó enlazado':' movimientos ya clasificados quedaron enlazados')+' con su recibo de LUKA':''].filter(Boolean).join('. ')); B.refrescar(); } },40); }
   window.lukaBancoVista=vista;
   function ultimoEx(){ var E=B.D().extractos.slice().sort(function(a,c){ return a.hasta<c.hasta?1:-1; }); return E[0]||null; }
   B.ultimoEx=ultimoEx;
@@ -30339,7 +30358,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261211222449'; window.LUKA_BUILD=B;
+(function(){ var B='20261211224258'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
