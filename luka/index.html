@@ -11809,8 +11809,9 @@ const AS_AREAS = {
   'churrasquera_normal': { label: 'Churrasquera normal', precios: { '10': 50, '+10': 100, '+20': 140, '+40': null } },
   'churrasquera_inox':   { label: 'Churrasquera inox.',   precios: { '10': 100, '+10': 150, '+20': 190, '+40': null } },
   'salon_social':        { label: 'Salón social',         precios: { '10': 100, '+10': 150, '+20': 200, '+40': 300 } },
-  'ch_normal_salon':     { label: 'Ch. normal + salón',    precios: { '10': 150, '+10': 250, '+20': 340, '+40': 430 } },
-  'ch_inox_salon':       { label: 'Ch. inox + salón',      precios: { '10': 200, '+10': 300, '+20': 390, '+40': 480 } },
+  /* combos: el salón cobra por la cantidad de personas y la churrasquera va con su precio más bajo */
+  'ch_normal_salon':     { label: 'Ch. normal + salón',    precios: { '10': 150, '+10': 200, '+20': 250, '+40': 350 } },
+  'ch_inox_salon':       { label: 'Ch. inox + salón',      precios: { '10': 200, '+10': 250, '+20': 300, '+40': 400 } },
 };
 const AS_TIER_LABELS = { '10': '10 personas', '+10': '+10 personas', '+20': '+20 personas', '+40': '+40 personas' };
 const AS_PRECIO_SILLA = 2;
@@ -15492,8 +15493,29 @@ window.lukaCloud = (function(){
     if (changed && typeof autosaveIfLinked === 'function') autosaveIfLinked();
   }
   window.__lukaMigrateAreas = migrateAreasLuka;
-  function getAreas(){ if(!DATA.config) DATA.config={}; if(!Array.isArray(DATA.config.areasLuka)) DATA.config.areasLuka=[]; migrateAreasLuka(); return DATA.config.areasLuka; }
-  function saveAreas(arr){ DATA.config.areasLuka = arr; if(typeof autosaveIfLinked==='function') autosaveIfLinked(); }
+  /* Combos «churrasquera + salón»: prima el salón por la cantidad de personas y se suma el precio más bajo de esa churrasquera
+     (las personas ya se cuentan en el salón). Ej.: salón +20 personas 200 + churrasquera normal 50 = 250. */
+  function precioCombos(arr){ if(!Array.isArray(arr)) return false;
+    const n=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const esSalon=a=>/salon/.test(n(a.nombre)), esCh=a=>/churras|\bch\b|ch\./.test(n(a.nombre)), esInox=a=>/inox/.test(n(a.nombre));
+    const salon=arr.find(a=>esSalon(a)&&!esCh(a)); if(!salon) return false;
+    const lbl=t=>n(t.label).replace(/[^0-9+]/g,'')||n(t.label);
+    const minDe=(a,k)=>{ const v=(a.tramos||[]).map(t=>k==='inq'&&t.montoInq!=null&&t.montoInq!==''?+t.montoInq:+t.monto).filter(x=>x>0); return v.length?Math.min.apply(null,v):null; };
+    let cambio=false;
+    arr.filter(a=>esSalon(a)&&esCh(a)).forEach(c=>{
+      const ch=arr.find(a=>esCh(a)&&!esSalon(a)&&esInox(a)===esInox(c)); if(!ch) return;
+      const base=minDe(ch,'p'), baseI=minDe(ch,'inq'); if(base==null) return;
+      (c.tramos||[]).forEach(t=>{ const st=(salon.tramos||[]).find(x=>lbl(x)===lbl(t)); if(!st||!(+st.monto>0)) return;
+        const m=(+st.monto)+base; if(+t.monto!==m){ t.monto=m; cambio=true; }
+        const tieneInq=(st.montoInq!=null&&st.montoInq!=='')||(baseI!==base);
+        if(tieneInq){ const mi=((st.montoInq!=null&&st.montoInq!=='')?+st.montoInq:+st.monto)+baseI; if(+t.montoInq!==mi){ t.montoInq=mi; cambio=true; } }
+      }); });
+    return cambio; }
+  window.lukaPrecioCombos=precioCombos;
+  function getAreas(){ if(!DATA.config) DATA.config={}; if(!Array.isArray(DATA.config.areasLuka)) DATA.config.areasLuka=[]; migrateAreasLuka();
+    if(DATA.config.combosPrecioV!==1&&DATA.config.areasLuka.length){ DATA.config.combosPrecioV=1; if(precioCombos(DATA.config.areasLuka)&&typeof autosaveIfLinked==='function') setTimeout(autosaveIfLinked,0); }
+    return DATA.config.areasLuka; }
+  function saveAreas(arr){ precioCombos(arr); DATA.config.areasLuka = arr; if(typeof autosaveIfLinked==='function') autosaveIfLinked(); }
   function nextResId(){ DATA.reservaCounter = (DATA.reservaCounter||0) + 1; return 'r' + DATA.reservaCounter; }
 
   function newAreaId(nombre){ return 'a' + Math.random().toString(36).slice(2,7) + '_' + String(nombre||'').toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,8); }
@@ -30818,7 +30840,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261217151518'; window.LUKA_BUILD=B;
+(function(){ var B='20261217160519'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
