@@ -29073,6 +29073,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
       else if(ks.length>1&&!mis.length){ ks.sort(function(a,c){ return (G[c].n-G[a].n)||(G[c].o.fecha>G[a].o.fecha?1:-1); }); var g2=G[ks[0]];
         C.push({src:'hist',base:'nombre',cat:g2.o.cat,sub:g2.o.sub,proyecto:g2.o.proyecto||'',centro:g2.o.centro||'',concepto:'',conf:52,score:52,expl:'Historial: a «'+titulo(m.contra)+'» se le pagó antes por cosas distintas; la más frecuente es '+g2.o.cat+(g2.o.sub?' / '+g2.o.sub:'')+antes(g2)+'. Otras: '+ks.slice(1).map(function(k){ return (G[k].o.sub||G[k].o.cat)+antes(G[k]); }).join('; ')+'. Verifique.'}); }
       else if(ks.length>1) s.expl.push('Historial: «'+titulo(m.contra)+'» tiene clasificaciones distintas ('+ks.map(function(k){ return k.split('|')[1]||k.split('|')[0]; }).join(', ')+').'); }
+    /* ingreso sin motivo de una persona a la que después se le devolvió una garantía: era una reserva de área social (alquiler + garantía) */
+    if(m.tipo==='ingreso'&&m.contra&&tokensNom(m.contra).length>=2&&!palabrasClave(m).filter(function(w){ return ['varios','otros','deposito','pago'].indexOf(w)<0; }).length){
+      var md0=diaNum(m.fecha), dv=b.movs.filter(function(o){ if(o.tipo!=='egreso'||o.anulado) return false; var t=norm([o.glosa,o.desc,o.concepto,o.cat,o.sub].join(' ')); if(!/garant/.test(t)||!/devol|devuel|reembols|retorn/.test(t)) return false;
+          var df=diaNum(o.fecha)-md0; return df>=0&&df<=60&&mismoNombre(o.contra||'',m.contra)&&Math.abs(o.imp)<=Math.abs(m.imp)+0.009; })
+        .sort(function(x,y){ return diaNum(x.fecha)-diaNum(y.fecha); })[0];
+      if(dv){ var gv=r2(Math.abs(dv.imp)), alq=r2(Math.abs(m.imp)-gv);
+        C.push({src:'garantia',base:'nombre',cat:'Áreas sociales',sub:'Reservas de áreas sociales',proyecto:'',centro:'Áreas sociales',concepto:'Reserva de área social: alquiler '+num(alq)+' + garantía '+num(gv)+' (devuelta el '+fCorta(dv.fecha)+')',conf:68,score:68,
+          expl:'El '+fCorta(dv.fecha)+' se le devolvió a «'+titulo(dv.contra||m.contra)+'» una garantía de '+num(gv)+': este ingreso parece una reserva de área social ('+(alq>0?'alquiler '+num(alq)+' + ':'')+'garantía '+num(gv)+'). Busque la reserva en Áreas sociales y verifique.'}); } }
     var cp=B.cruzarPago(m,usados);
     if(cp){ var LP=cp.multi||[cp.x], cc=cp.parte?B.catParte(cp.x.p,cp.parte):catDePago(cp.x.p), dps=LP.map(function(x){ return x.depto; }), cq=conceptoDePago(LP,dps,!!cp.parcial||!!(cp.parte&&cp.parte.tipo==='expensa'));
       if(cp.parte){ cq={txt:(cp.parte.tipo==='expensa'||cc[0]==='Expensas'?cq.txt:'Cuota '+B.textoParte(cp.x.p,cp.parte).replace(/^la cuota de /,'de ').replace(/^la |^el /,''))+' · pago en partes del Recibo N° '+cp.x.p.recibo_no+' (depto '+cp.x.depto+')',meses:cp.parte.tipo==='expensa'?cq.meses:[]}; s.parcial=true; s.parteMonto=Math.abs(m.imp); s.reciboMonto=+cp.x.p.monto||0; }
@@ -30869,7 +30877,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261217171144'; window.LUKA_BUILD=B;
+(function(){ var B='20261217173322'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
