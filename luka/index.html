@@ -24943,7 +24943,12 @@ button.lkrp-b:hover{border-color:#1E4E86}
     (Array.isArray(r.extrasLista)?r.extrasLista:[]).forEach(function(x){ L.push({k:'ex',concepto:x.nombre+' × '+x.cant,monto:+x.subtotal||0,forma:fa,tipo:'ingreso'}); });
     if(!(Array.isArray(r.extrasLista)&&r.extrasLista.length)&&(+r.extras||0)>0) L.push({k:'ex',concepto:'Extras',monto:+r.extras,forma:fa,tipo:'ingreso'});
     (a.cargos||[]).forEach(function(c,i){ var m=pv(c.monto,c.montoInq,inq); if(m>0) L.push({k:'cg'+i,concepto:c.nombre,monto:m,forma:medios(c.pago),tipo:c.destino==='terceros'?'terceros':'ingreso'}); });
-    var g=pv(a.garantia!=null?a.garantia:r.garantia,a.garantiaInq,inq); if(!(g>0)) g=+r.garantia||0;
+    /* la garantía es la que quedó en la reserva (0 = sin garantía); la del área solo cuando la reserva no tiene una,
+       y la de inquilino cuando la reserva conserva la garantía normal del área */
+    var rg=(r.garantia===''||r.garantia==null)?null:(+r.garantia||0), g;
+    if(rg==null) g=pv(a.garantia,a.garantiaInq,inq);
+    else if(inq&&rg>0&&a.garantiaInq!=null&&a.garantiaInq!==''&&rg===(+a.garantia||0)) g=+a.garantiaInq||0;
+    else g=rg;
     if(g>0) L.push({k:'gar',concepto:'Garantía (se devuelve después del evento)',monto:g,forma:medios(a.pagoGarantia),tipo:'garantia'});
     return L;
   }
@@ -30808,7 +30813,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261212141612'; window.LUKA_BUILD=B;
+(function(){ var B='20261217143928'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
