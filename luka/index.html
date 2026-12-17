@@ -29449,7 +29449,10 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.posibleTexto=function(o,m){ if(o.k==='s') return 'Reserva '+(o.z.rv.areaNombre||'')+' · recibo '+o.z.no+' del '+B.fCorta(o.z.fecha)+(o.z.rv.depto?' · Depto '+o.z.rv.depto:'');
     if(o.k==='c') return 'Recibos '+o.L.map(function(x){ return x.p.recibo_no+' ('+x.depto+')'; }).join(' + ')+' del '+B.fCorta(String(o.L[0].p.fecha).slice(0,10));
     return 'Recibo '+o.p.recibo_no+' · Depto '+o.depto+' · '+B.fCorta(String(o.p.fecha).slice(0,10))+(o.k==='p'?' (una parte)':''); };
-  function posiblesHTML(m){ if(m.tipo!=='ingreso'||m.pagoId||m.ref) return ''; var L=posibles(m), imp=Math.abs(m.imp);
+  function enlaceHTML(m){ if(m.tipo!=='ingreso'||!m.pagoId) return ''; var ids=String(m.pagoId).split(','), L=pagosCache().filter(function(x){ return ids.indexOf(x.p.id)>=0; });
+    return '<section><h4>Enlazado con</h4>'+(L.length?L.map(function(x){ var df=B.difDias(m,x.p); return '<div class="lba-pos"><div><b>Recibo '+esc(x.p.recibo_no)+' · Depto '+esc(x.depto)+' · '+num(+x.p.monto||0)+'</b><small>'+B.fCorta(String(x.p.fecha).slice(0,10))+' ('+difTxt(df)+') · '+esc(x.p.metodo||'')+(x.p.obs?' · Obs. '+esc(x.p.obs):'')+'</small></div></div>'; }).join(''):'<p class="lba-mut" style="margin:0">El recibo enlazado ya no existe en LUKA.</p>')+
+      '<p class="lba-mut" style="margin:6px 0">Si este depósito no corresponde a ese recibo (por ejemplo, es el efectivo de otro recibo que se depositó después), quite el enlace y elija el recibo correcto.</p><button type="button" class="btn" id="lba-desenl">Quitar el enlace y elegir otro recibo</button></section>'; }
+  function posiblesHTML(m){ if(m.tipo!=='ingreso'||m.ref) return ''; if(m.pagoId) return enlaceHTML(m); var L=posibles(m), imp=Math.abs(m.imp);
     var fila=function(o,i){ var t, d;
       if(o.k==='s'){ var df0=Math.round((new Date(m.fecha)-new Date(o.z.fecha))/864e5); t='Reserva '+esc(o.z.rv.areaNombre||'de área social')+' · recibo '+esc(o.z.no)+(o.z.rv.depto?' · Depto '+esc(o.z.rv.depto):''); d=B.fCorta(o.z.fecha)+' ('+difTxt(df0)+') · '+esc(o.z.metodo||'')+' · '+esc(o.c[1])+' '+num(o.c[0])+(o.z.rv.responsable?' · '+esc(o.z.rv.responsable):'')+' · evento del '+B.fCorta(String(o.z.rv.fecha||o.z.rv.inicio||'').slice(0,10)); }
       else if(o.k==='c'){ t='Recibos '+o.L.map(function(x){ return esc(x.p.recibo_no)+' (Depto '+esc(x.depto)+', '+num(+x.p.monto||0)+')'; }).join(' + ')+' = '+num(imp); d=B.fCorta(String(o.L[0].p.fecha).slice(0,10))+' ('+difTxt(B.difDias(m,o.L[0].p))+') · '+esc(o.L.map(function(x){ return x.p.metodo||''; }).filter(function(v,j,a){ return v&&a.indexOf(v)===j; }).join(', '))+' · un depósito por los dos deptos'; }
@@ -29564,9 +29567,10 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(c.length>1){ var mismo=c.filter(function(x){ return B.difDias(m,x.p)===0; }); if(mismo.length===1) c=mismo; } if(c.length!==1) return null; sel.push(c[0]); }
     return Math.abs(sel.reduce(function(s,x){ return s+(+x.p.monto||0); },0)-imp)<0.01?sel:null; }
   function enlazar(m,us){ if(m.pagoId||m.ref||m.estado!=='clasificado'||m.tipo!=='ingreso') return false; us=us||usadosPagos();
-    var mr=multiRecibos(m,us); if(mr){ m.pagoId=mr.map(function(x){ return x.p.id; }).join(','); mr.forEach(function(x){ us[x.p.id]=1; }); if(!m.comprobante) m.comprobante='Recibos N° '+mr.map(function(x){ return x.p.recibo_no; }).join(', ');
+    var NE=m.noEnlazar||[], ok=function(x){ return NE.indexOf(x.p.id)<0; };
+    var mr=multiRecibos(m,us); if(mr&&!mr.every(ok)) mr=null; if(mr){ m.pagoId=mr.map(function(x){ return x.p.id; }).join(','); mr.forEach(function(x){ us[x.p.id]=1; }); if(!m.comprobante) m.comprobante='Recibos N° '+mr.map(function(x){ return x.p.recibo_no; }).join(', ');
       B.histo(m,'Enlazado con '+mr.map(function(x){ return 'Recibo '+x.p.recibo_no+' ('+x.depto+')'; }).join(' y ')+': la suma da exacta'); return true; }
-    var c=candidatos(m,us).cerca;
+    var c=candidatos(m,us).cerca.filter(ok);
     if(c.length>1){ var mismo=c.filter(function(x){ return B.difDias(m,x.p)===0; }); if(mismo.length===1) c=mismo; }
     if(c.length!==1) return false; var x=c[0]; m.pagoId=x.p.id; us[x.p.id]=1; if(!m.comprobante) m.comprobante='Recibo N° '+x.p.recibo_no;
     B.histo(m,'Enlazado con el Recibo N° '+x.p.recibo_no+' de LUKA (depto '+x.depto+', '+(B.difDias(m,x.p)===0?'mismo día':'recibo del '+B.fCorta(String(x.p.fecha).slice(0,10)))+')'); return true; }
@@ -29680,6 +29684,10 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(s.concepto&&!$('d-con').value) $('d-con').value=s.concepto; if(s.deptos.length&&!$('d-dep').value) $('d-dep').value=s.deptos.join(', '); if(s.bloque&&!$('d-blq').value) $('d-blq').value=s.bloque;
       if(s.periodo&&!$('d-per').value) $('d-per').value=s.periodo; if(s.comprobante&&!$('d-comp').value) $('d-comp').value=s.comprobante; };
     if($('lba-regp')) $('lba-regp').onclick=function(){ cerrar(); B.registrarPago(m); };
+    if($('lba-desenl')) $('lba-desenl').onclick=function(){ var ids=String(m.pagoId||'').split(',').filter(Boolean), nos=pagosCache().filter(function(x){ return ids.indexOf(x.p.id)>=0; }).map(function(x){ return x.p.recibo_no; });
+      if(!confirm('¿Quitar el enlace de este depósito con '+(nos.length>1?'los recibos ':'el recibo ')+nos.join(', ')+'? El recibo no se modifica; después elija el recibo correcto.')) return;
+      m.noEnlazar=(m.noEnlazar||[]).concat(ids).filter(function(v,j,a){ return a.indexOf(v)===j; }); delete m.pagoId; delete m.parcial; if(/^Recibos? N°/.test(m.comprobante||'')) m.comprobante='';
+      B.histo(m,'Se quitó el enlace con '+(nos.length>1?'los recibos ':'el recibo ')+nos.join(', ')); _vc.k=''; B.guardar('Enlace quitado'); B.abrirDet(m.id); };
     var PL=posibles(m);
     document.querySelectorAll('#lba-ov [data-enl]').forEach(function(bt){ bt.onclick=function(){ var o=PL[+bt.dataset.enl]; if(!o) return; var imp=Math.abs(m.imp), ahora=new Date().toISOString();
       if(o.k==='s'){ var z=o.z, rv=z.rv, an=norm(rv.areaNombre||''), sub=/churrasq|parrill/.test(an)?'Alquiler de churrasquera':/salon/.test(an)?'Alquiler de salones':'Reservas de áreas sociales', soloG=o.c[1]==='garantía';
@@ -30840,7 +30848,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261217160519'; window.LUKA_BUILD=B;
+(function(){ var B='20261217165707'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
