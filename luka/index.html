@@ -28456,10 +28456,24 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function nd(s){ return String(s==null?'':s).toUpperCase().replace(/[\s.\-]+/g,'').replace(/^(DEPTO|DPTO|DEP)/,''); }
   B.esInterno=function(m){ return !!m&&m.cat==='Movimientos internos'; };
   /* cuentas por cobrar: deuda ACTUAL de cada depto (LUKA guarda la deuda del día, no la histórica) */
-  B.cxc=function(){ var M={}; B.deptos().forEach(function(x){ if(!M[x.depto]) M[x.depto]=x; }); var out=[], seen={};
+  /* cuentas por cobrar a una fecha de corte f (sin f o f >= hoy: la deuda de hoy).
+     Para una fecha pasada se reconstruye con los recibos: lo que todavía deben de los meses hasta f
+     más lo que pagaron DESPUÉS de f por meses que ya se debían en f. */
+  var MESL=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function mIdx(mes,anio){ var i=MESL.indexOf(String(mes||'').toLowerCase().trim()); if(i<0) i=MESL.map(function(x){ return x.slice(0,3); }).indexOf(String(mes||'').toLowerCase().trim().slice(0,3)); return i<0?null:(+anio)*12+i; }
+  B.cxc=function(f){ var hoyS=B.hoy(), hist=!!(f&&f<hoyS), iF=hist?(+f.slice(0,4))*12+(+f.slice(5,7))-1:null;
+    var M={}; B.deptos().forEach(function(x){ if(!M[x.depto]) M[x.depto]=x; }); var out=[], seen={};
     (DATA.deptos||[]).forEach(function(d){ var x=M[String(d.depto)]; if(!x||seen[x.k]) return; seen[x.k]=1;
-      var ma=Array.isArray(d.meses_adeudados)?d.meses_adeudados:[], exp=r2(ma.reduce(function(a,m){ return a+(+m.monto||0); },0)), otros=r2((+d.ascensor_debt||0)+(d.cargos_extra||[]).reduce(function(a,c){ return a+(+c.monto||0); },0));
-      out.push({k:x.k,depto:x.depto,bloque:x.bloque||'',prop:x.prop,inq:x.inq,n:ma.length,meses:ma.map(function(m){ return String(m.mes||'').slice(0,3).toLowerCase()+' '+String(m.anio||''); }),exp:exp,otros:otros,total:r2(exp+otros)}); });
+      var MM={}, add=function(mes,anio,v){ var k=mIdx(mes,anio); if(k==null||(hist&&k>iF)) return; MM[k]=(MM[k]||0)+(+v||0); };
+      (Array.isArray(d.meses_adeudados)?d.meses_adeudados:[]).forEach(function(m){ add(m.mes,m.anio,m.monto); });
+      var otros=0, cg=d.cargos_extra||[];
+      if(!hist){ otros=(+d.ascensor_debt||0)+cg.reduce(function(a,c){ return a+(+c.monto||0); },0); }
+      else { otros=(+d.ascensor_debt||0)+cg.filter(function(c){ return !c.fecha||String(c.fecha).slice(0,10)<=f; }).reduce(function(a,c){ return a+(+c.monto||0); },0);
+        (d.pagos_registrados||[]).forEach(function(p){ if(p._anulado||String(p.fecha||'').slice(0,10)<=f) return;
+          (p.meses_cubiertos||[]).forEach(function(c){ if(c.tipo&&!/mes|expensa/i.test(c.tipo)) return; add(c.mes,c.anio,c.monto); });
+          var an=p._anula||{}; (an.cargos||[]).forEach(function(c){ if(!c.fecha||String(c.fecha).slice(0,10)<=f) otros+=+(c.montoAplicado!=null?c.montoAplicado:c.monto)||0; }); }); }
+      var ks=Object.keys(MM).map(Number).filter(function(k){ return MM[k]>0.005; }).sort(function(a,c){ return a-c; }), exp=r2(ks.reduce(function(a,k){ return a+MM[k]; },0)); otros=r2(otros);
+      out.push({k:x.k,depto:x.depto,bloque:x.bloque||'',prop:x.prop,inq:x.inq,n:ks.length,meses:ks.map(function(k){ return MESL[k%12].slice(0,3)+' '+Math.floor(k/12); }),exp:exp,otros:otros,total:r2(exp+otros)}); });
     return out.sort(function(a,c){ return a.k.localeCompare(c.k,'es',{numeric:true}); }); };
   B.NIVEL_MORA=['Al día','1 mes','2 meses','3 meses o más'];
   B.nivelMora=function(x){ var n=x.n||0; if(!n&&x.total>0.005) return 1; return n<=0?0:n>=3?3:n; };
@@ -28472,7 +28486,11 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.garPend=function(f){ return (DATA.reservasSociales||[]).filter(function(r){ if(r.estado==='Cancelada'||!((+r.garantia||0)>0)) return false; var fe=String(r.fecha||r.inicio||'').slice(0,10); if(f&&fe&&fe>f) return false;
       var g=r.garDev||{}; if(g.estado!=='devuelta') return true; var h=g.historial||[], u=h.length?String(h[h.length-1].fecha||'').slice(0,10):''; return !!(f&&u&&u>f); }); };
   /* expensas cobradas por adelantado (meses prepagados que todavía no se devengaron) */
-  B.adelantadas=function(){ var t=0; (DATA.deptos||[]).forEach(function(d){ (d.mesesPrepagados||[]).forEach(function(m){ t+=+(m.monto!=null?m.monto:(d.expensaMensual||(DATA.config||{}).expensaMensual||0))||0; }); }); return r2(t); };
+  B.adelantadas=function(f){ var t=0, hoyS=B.hoy();
+    if(!f||f>=hoyS){ (DATA.deptos||[]).forEach(function(d){ (d.mesesPrepagados||[]).forEach(function(m){ t+=+(m.monto!=null?m.monto:(d.expensaMensual||(DATA.config||{}).expensaMensual||0))||0; }); }); return r2(t); }
+    /* a una fecha pasada: lo cobrado hasta esa fecha por meses posteriores a ella */
+    var iF=(+f.slice(0,4))*12+(+f.slice(5,7))-1;
+    (DATA.deptos||[]).forEach(function(d){ (d.pagos_registrados||[]).forEach(function(p){ if(p._anulado||String(p.fecha||'').slice(0,10)>f) return; (p.meses_cubiertos||[]).forEach(function(c){ if(c.tipo&&!/mes|expensa|adelanto/i.test(c.tipo)) return; var k=mIdx(c.mes,c.anio); if(k!=null&&k>iF) t+=+c.monto||0; }); }); }); return r2(t); };
   /* arqueo: efectivo cobrado aún no depositado y caja chica, a una fecha de corte */
   B.arqueo=function(fFin){ var usP=(B.usadosPagos?B.usadosPagos():{}), d90=new Date(fFin+'T12:00:00'); d90.setDate(d90.getDate()-90); var f90=d90.toISOString().slice(0,10);
     var efP=(B.pagosBanco?B.pagosBanco(true):[]).filter(function(x){ var f=String(x.p.fecha||'').slice(0,10); return x.ef&&!usP[x.p.id]&&!usP['~'+x.p.id]&&f<=fFin&&f>=f90; }), tEf=r2(efP.reduce(function(a,x){ return a+(+x.p.monto||0); },0));
@@ -30360,26 +30378,26 @@ button.lkrp-b:hover{border-color:#1E4E86}
       R.grupos=[{titulo:'Ingresos',filas:AI.F},{titulo:'Egresos',filas:AE.F},{titulo:'Resultado',filas:RF}];
       R.nota=['Incluye lo confirmado y, en lo que falta confirmar, la categoría sugerida.'+(INTY.length?' Los traspasos entre cuentas del condominio no se cuentan como ingresos ni egresos.':'')];
       R.subA=B.edificio()+' · Año '+Y2+(S.f.cuenta?' · '+B.nombreCuenta(B.cuenta(S.f.cuenta)):''); }
-    else if(id==='cxc'||id==='mora'){ var CC2=B.cxc(), MB2=B.moraBloques(CC2), hoyC=B.hoy(), tC=r2(CC2.reduce(function(a,x){ return a+x.total; },0)), nD=CC2.filter(function(x){ return x.total>0.005; }).length;
+    else if(id==='cxc'||id==='mora'){ var hoyC=S.per.modo==='todo'||B.rango()[1]>=B.hoy()?B.hoy():B.rango()[1], CC2=B.cxc(hoyC), MB2=B.moraBloques(CC2), tC=r2(CC2.reduce(function(a,x){ return a+x.total; },0)), nD=CC2.filter(function(x){ return x.total>0.005; }).length;
       R.titulo=id==='cxc'?'Cuentas por cobrar':'Mora por bloque'; R.orient='p'; R.sinTotal=true;
       R.cols=[{t:'Depto',w:10},{t:'Propietario',w:26},{t:'Situación',w:13},{t:'Meses adeudados',w:30},{t:'Expensas',w:12,n:1},{t:'Otros cargos',w:12,n:1},{t:'Total',w:12,n:1}];
       R.grupos=MB2.map(function(g){ var L2=id==='cxc'?g.L.filter(function(x){ return x.total>0.005; }):g.L; if(id==='cxc') L2=L2.slice().sort(function(a,c){ return c.n-a.n||c.total-a.total; });
         return {titulo:'Bloque '+g.b+' · '+g.L.length+' deptos · '+g.niv[0]+' al día'+(g.deuda?' · deuda '+num(g.deuda):''),filas:L2.map(function(x){ var nv=B.nivelMora(x); return {bg:nv?B.COLOR_MORA[nv]:null,tc:nv===3?[180,35,24]:null,v:[x.depto,x.prop||'',B.NIVEL_MORA[nv],x.meses.join(', '),x.exp||null,x.otros||null,x.total||null]}; })}; }).filter(function(g){ return g.filas.length; });
       R.resumen=[['Departamentos',String(CC2.length),'',null],['Al día',String(CC2.length-nD),'b',null],['Con deuda',String(nD),nD?'m':'',null],['Morosidad',(CC2.length?Math.round(nD/CC2.length*1000)/10:0).toString().replace('.',',')+'%','',null],['Total por cobrar',money(tC),'',tC]];
-      R.nota=['Deuda al '+fCorta(hoyC)+' según LUKA.','Colores: celeste claro = 1 mes, celeste = 2 meses, rojo = 3 meses o más.'];
+      R.nota=['Deuda al '+fCorta(hoyC)+(hoyC<B.hoy()?', reconstruida con los recibos registrados en LUKA (lo que se debía en esa fecha, aunque se haya pagado después).':' según LUKA.'),'Colores: celeste claro = 1 mes, celeste = 2 meses, rojo = 3 meses o más.'];
       R.subA=B.edificio()+' · al '+fCorta(hoyC); }
     else if(id==='cxp'){ var fC=B.rango()[1]>B.hoy()?B.hoy():B.rango()[1], CP2=B.cxpPend(S.per.modo==='todo'?null:fC);
       R.titulo='Cuentas por pagar'; R.orient='p'; R.cols=[{t:'Proveedor',w:24},{t:'Concepto',w:30},{t:'N° factura',w:12},{t:'Fecha',w:11},{t:'Vence',w:11},{t:'Monto',w:13,n:1}];
       R.grupos=[{titulo:'',filas:CP2.sort(function(a,c){ return (a.vence||a.fecha||'')<(c.vence||c.fecha||'')?-1:1; }).map(function(x){ var ven=x.vence&&x.vence<fC; return {tc:ven?[180,35,24]:null,v:[x.prov||'',x.concepto||'',x.doc||'',x.fecha?fCorta(x.fecha):'',x.vence?fCorta(x.vence)+(ven?' (vencida)':''):'',+x.monto||0]}; }),total:r2(CP2.reduce(function(a,x){ return a+(+x.monto||0); },0))}];
       R.subA=B.edificio()+' · pendientes al '+fCorta(fC); }
-    else if(id==='sitf'){ var fS=B.rango()[1]>B.hoy()?B.hoy():B.rango()[1], cS=S.f.cuenta||'', bS=B.saldoBancoAl(fS,cS), AQ2=B.arqueo(fS), CC3=B.cxc(), tC3=r2(CC3.reduce(function(a,x){ return a+x.total; },0)), CP3=B.cxpPend(fS), tP3=r2(CP3.reduce(function(a,x){ return a+(+x.monto||0); },0)), GP3=B.garPend(fS), tG3=r2(GP3.reduce(function(a,r){ return a+(+r.garantia||0); },0)), tA3=B.adelantadas();
+    else if(id==='sitf'){ var fS=B.rango()[1]>B.hoy()?B.hoy():B.rango()[1], cS=S.f.cuenta||'', bS=B.saldoBancoAl(fS,cS), AQ2=B.arqueo(fS), CC3=B.cxc(fS), tC3=r2(CC3.reduce(function(a,x){ return a+x.total; },0)), CP3=B.cxpPend(fS), tP3=r2(CP3.reduce(function(a,x){ return a+(+x.monto||0); },0)), GP3=B.garPend(fS), tG3=r2(GP3.reduce(function(a,r){ return a+(+r.garantia||0); },0)), tA3=B.adelantadas(fS);
       var act=r2((bS||0)+AQ2.tEf+AQ2.cajaCh+tC3), pas=r2(tP3+tG3+tA3);
       R.titulo='Situación financiera'; R.orient='p'; R.sinTotal=true; R.cols=[{t:'Concepto',w:60},{t:'Detalle',w:22},{t:'Importe',w:18,n:1}];
-      R.grupos=[{titulo:'Activo',filas:[['Banco (saldo según extracto)',bS==null?'Sin extracto':'',bS],['Efectivo cobrado aún no depositado',AQ2.efP.length+' recibos',AQ2.tEf],['Caja chica por rendir','',AQ2.cajaCh],['Expensas y cargos por cobrar',CC3.filter(function(x){ return x.total>0.005; }).length+' deptos (al '+fCorta(B.hoy())+')',tC3],{b:1,v:['Total activo','',act]}]},
-        {titulo:'Pasivo',filas:[['Cuentas por pagar pendientes',CP3.length+' pendientes',tP3],['Garantías de reservas por devolver',GP3.length+' reservas',tG3],['Expensas cobradas por adelantado','al '+fCorta(B.hoy()),tA3],{b:1,v:['Total pasivo','',pas]}]},
+      R.grupos=[{titulo:'Activo',filas:[['Banco (saldo según extracto)',bS==null?'Sin extracto':'',bS],['Efectivo cobrado aún no depositado',AQ2.efP.length+' recibos',AQ2.tEf],['Caja chica por rendir','',AQ2.cajaCh],['Expensas y cargos por cobrar',CC3.filter(function(x){ return x.total>0.005; }).length+' deptos',tC3],{b:1,v:['Total activo','',act]}]},
+        {titulo:'Pasivo',filas:[['Cuentas por pagar pendientes',CP3.length+' pendientes',tP3],['Garantías de reservas por devolver',GP3.length+' reservas',tG3],['Expensas cobradas por adelantado','',tA3],{b:1,v:['Total pasivo','',pas]}]},
         {titulo:'Resultado',filas:[{b:1,v:['Fondo neto del condominio (activo - pasivo)','',r2(act-pas)]}]}];
       R.resumen=[['Total activo',money(act),'b',act],['Total pasivo',money(pas),'',pas],['Fondo neto',money(r2(act-pas)),act-pas<0?'m':'b',r2(act-pas)]];
-      R.nota=['Banco, efectivo, caja chica, cuentas por pagar y garantías al '+fCorta(fS)+'. Cuentas por cobrar y adelantos al '+fCorta(B.hoy())+': LUKA guarda la deuda del día.'];
+      R.nota=['Todo al '+fCorta(fS)+'.'+(fS<B.hoy()?' Las cuentas por cobrar y los adelantos se reconstruyen con los recibos registrados en LUKA.':'')];
       R.subA=B.edificio()+' · al '+fCorta(fS)+(cS?' · '+B.nombreCuenta(B.cuenta(cS)):''); }
     else if(id==='icat'){ Object.assign(R,tablaTotales(I,'cat','sub')); R.orient='p'; }
     else if(id==='ecat'){ Object.assign(R,tablaTotales(E,'cat','sub')); R.orient='p'; }
@@ -30540,25 +30558,25 @@ button.lkrp-b:hover{border-color:#1E4E86}
 
       /* ----- situación financiera, cuentas por cobrar (mora por bloque) y cuentas por pagar ----- */
       var nS=4; if(!DET){
-        var CC=B.cxc(), tCxc=r2(CC.reduce(function(a,x){ return a+x.total; },0)), CP=B.cxpPend(fFin), tCxp=r2(CP.reduce(function(a,x){ return a+(+x.monto||0); },0)), GP=B.garPend(fFin), tGar=r2(GP.reduce(function(a,r){ return a+(+r.garantia||0); },0)), tAde=B.adelantadas(), hoyF=fCorta(B.hoy());
-        nueva(); titulo(nS++,'Situación financiera al '+fCorta(fFin),'Lo que tiene el condominio (activo) menos lo que debe (pasivo). Las cuentas por cobrar y las expensas adelantadas son al '+hoyF+': LUKA guarda la deuda del día, no la de fechas pasadas.');
+        var CC=B.cxc(fFin), tCxc=r2(CC.reduce(function(a,x){ return a+x.total; },0)), CP=B.cxpPend(fFin), tCxp=r2(CP.reduce(function(a,x){ return a+(+x.monto||0); },0)), GP=B.garPend(fFin), tGar=r2(GP.reduce(function(a,r){ return a+(+r.garantia||0); },0)), tAde=B.adelantadas(fFin), hoyF=fCorta(fFin<B.hoy()?fFin:B.hoy());
+        nueva(); titulo(nS++,'Situación financiera al '+fCorta(fFin),'Lo que tenía el condominio (activo) menos lo que debía (pasivo) al '+fCorta(fFin)+'. Lo que debían los departamentos y las expensas adelantadas se reconstruyen con los recibos registrados en LUKA.');
         var tAct=r2((okS?finB:0)+tEf+cajaCh+tCxc), tPas=r2(tCxp+tGar+tAde);
         linea('ACTIVO',null,{b:true,fs:9,fondo:[246,248,251],c:AZ,h:18});
         linea('Banco (saldo según extracto)',okS?bs(finB):'-',{raya:true,ind:14});
         linea('Efectivo cobrado aún no depositado',bs(tEf),{raya:true,ind:14});
         if(cajaCh>0) linea('Caja chica por rendir',bs(cajaCh),{raya:true,ind:14});
-        linea('Expensas y cargos por cobrar ('+CC.filter(function(x){ return x.total>0.005; }).length+' deptos, al '+hoyF+')',bs(tCxc),{raya:true,ind:14});
+        linea('Expensas y cargos por cobrar ('+CC.filter(function(x){ return x.total>0.005; }).length+' deptos)',bs(tCxc),{raya:true,ind:14});
         linea('Total activo',bs(tAct),{b:true,doble:true,c:AZ2}); y+=4;
         linea('PASIVO',null,{b:true,fs:9,fondo:[246,248,251],c:AZ,h:18});
         linea('Cuentas por pagar pendientes ('+CP.length+')',bs(tCxp),{raya:true,ind:14});
         linea('Garantías de reservas por devolver ('+GP.length+')',bs(tGar),{raya:true,ind:14});
-        linea('Expensas cobradas por adelantado (al '+hoyF+')',bs(tAde),{raya:true,ind:14});
+        linea('Expensas cobradas por adelantado',bs(tAde),{raya:true,ind:14});
         linea('Total pasivo',bs(tPas),{b:true,doble:true}); y+=4;
         var neto=r2(tAct-tPas); linea('FONDO NETO DEL CONDOMINIO (ACTIVO - PASIVO)',(neto<0?'-':'')+bs(Math.abs(neto)),{b:true,fs:10.5,fondo:neto<0?RJ:AZ,c:[255,255,255],h:22}); y+=8;
 
         /* cuentas por cobrar y mora por bloque */
         var MB=B.moraBloques(CC); if(CC.length){
-          titulo(nS++,'Cuentas por cobrar y mora por bloque','Deuda de expensas y otros cargos de cada departamento al '+hoyF+'. El color indica los meses de mora.');
+          titulo(nS++,'Cuentas por cobrar y mora por bloque','Deuda de expensas y otros cargos de cada departamento al '+hoyF+(fFin<B.hoy()?', reconstruida con los pagos registrados después de esa fecha':'')+'. El color indica los meses de mora.');
           var CX=[Lm+8,Lm+150,Lm+215,Lm+270,Lm+325,Lm+380,Rm-8], fm=function(v,b){ salto(16); F(b?'bold':'normal'); doc.setFontSize(8.6); col(b?AZ:[20,28,38]); T(String(v[0]),CX[0],y); for(var i=1;i<v.length;i++) T(String(v[i]),CX[i],y,{align:'right'}); if(!b){ doc.setDrawColor(LN[0],LN[1],LN[2]); doc.setLineWidth(.4); doc.line(Lm,y+5,Rm,y+5); } y+=16; };
           fm(['Bloque','Deptos','Al día','1 mes','2 meses','3 o más','Deuda'],true);
           MB.forEach(function(g){ fm(['Bloque '+g.b,g.L.length,g.niv[0],g.niv[1],g.niv[2],g.niv[3],num(g.deuda)]); });
@@ -31054,7 +31072,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261217175017'; window.LUKA_BUILD=B;
+(function(){ var B='20261217175319'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
