@@ -29041,10 +29041,15 @@ button.lkrp-b:hover{border-color:#1E4E86}
     b.reglas.slice().sort(function(a,c){ return (a.prio||50)-(c.prio||50); }).forEach(function(r){ if(B.cumpleRegla(r,m)) C.push({src:'regla',r:r,base:(r.conds||[]).every(function(c){ return c.campo==='contra'||c.campo==='importe'; })?'nombre':'desc',cat:r.set.cat,sub:r.set.sub,proyecto:r.set.proyecto||'',centro:r.set.centro||'',concepto:r.set.concepto||'',conf:r.conf||70,score:(r.conf||70)+(r.origen==='base'?0:15)-(r.prio||50)/10,
       expl:(r.origen==='base'?'Palabra clave: ':'Regla «'+r.nombre+'»: ')+(r.conds||[]).map(B.descCond).join(r.todas===false?' o ':' y ')+(r.tipo?' (solo '+r.tipo+'s)':'')}); });
     /* historial del mismo remitente o beneficiario: solo si la glosa habla de lo mismo (una persona puede cobrar por cosas distintas) */
-    var cn=norm(m.contra), mis=palabrasClave(m); if(cn.length>=5){ var G={};
+    /* glosas genéricas («varios», «otros», «cancelación»…) no dicen qué se pagó: entonces cuenta todo el historial del beneficiario */
+    var GEN=['varios','varias','otros','otras','gasto','gastos','cancelacion','cancela','abono','saldo','adelanto','anticipo','diversos','generales'];
+    var cn=norm(m.contra), mis0=palabrasClave(m), mis=mis0.filter(function(w){ return GEN.indexOf(w)<0; }), gen=mis0.length>0&&!mis.length; if(cn.length>=5){ var G={};
       b.movs.forEach(function(o){ if(o===m||o.estado!=='clasificado'||o.tipo!==m.tipo||norm(o.contra)!==cn||!o.cat) return; var po=palabrasClave(o);
-        if(mis.length&&!mis.some(function(w){ return po.indexOf(w)>=0; })) return; var k=o.cat+'|'+o.sub+'|'+(o.proyecto||''); G[k]=G[k]||{n:0,o:o}; G[k].n++; });
-      var ks=Object.keys(G); if(ks.length===1){ var g=G[ks[0]], cf=Math.min(88,66+g.n*6); C.push({src:'hist',base:'nombre',cat:g.o.cat,sub:g.o.sub,proyecto:g.o.proyecto||'',centro:g.o.centro||'',concepto:'',conf:cf,score:cf,expl:'Historial: «'+titulo(m.contra)+'» ya se clasificó '+g.n+(g.n===1?' vez':' veces')+' como '+g.o.cat+(g.o.sub?' / '+g.o.sub:'')+(mis.length?' con una glosa parecida':'')}); }
+        if(mis.length&&!mis.some(function(w){ return po.indexOf(w)>=0; })) return; var k=o.cat+'|'+o.sub+'|'+(o.proyecto||''); G[k]=G[k]||{n:0,o:o}; G[k].n++; if(o.fecha>G[k].o.fecha) G[k].o=o; });
+      var antes=function(g){ var t=g.o.concepto||[g.o.glosa,g.o.desc].filter(Boolean).join(' · '); return t?' (el último: «'+String(t).slice(0,70)+'», '+fCorta(g.o.fecha)+')':''; };
+      var ks=Object.keys(G); if(ks.length===1){ var g=G[ks[0]], cf=Math.min(88,66+g.n*6); C.push({src:'hist',base:'nombre',cat:g.o.cat,sub:g.o.sub,proyecto:g.o.proyecto||'',centro:g.o.centro||'',concepto:'',conf:cf,score:cf,expl:'Historial: «'+titulo(m.contra)+'» ya se clasificó '+g.n+(g.n===1?' vez':' veces')+' como '+g.o.cat+(g.o.sub?' / '+g.o.sub:'')+(mis.length?' con una glosa parecida':gen?' (la glosa «'+mis0.join(' ')+'» no dice qué se pagó)':'')+antes(g)}); }
+      else if(ks.length>1&&!mis.length){ ks.sort(function(a,c){ return (G[c].n-G[a].n)||(G[c].o.fecha>G[a].o.fecha?1:-1); }); var g2=G[ks[0]];
+        C.push({src:'hist',base:'nombre',cat:g2.o.cat,sub:g2.o.sub,proyecto:g2.o.proyecto||'',centro:g2.o.centro||'',concepto:'',conf:52,score:52,expl:'Historial: a «'+titulo(m.contra)+'» se le pagó antes por cosas distintas; la más frecuente es '+g2.o.cat+(g2.o.sub?' / '+g2.o.sub:'')+antes(g2)+'. Otras: '+ks.slice(1).map(function(k){ return (G[k].o.sub||G[k].o.cat)+antes(G[k]); }).join('; ')+'. Verifique.'}); }
       else if(ks.length>1) s.expl.push('Historial: «'+titulo(m.contra)+'» tiene clasificaciones distintas ('+ks.map(function(k){ return k.split('|')[1]||k.split('|')[0]; }).join(', ')+').'); }
     var cp=B.cruzarPago(m,usados);
     if(cp){ var LP=cp.multi||[cp.x], cc=cp.parte?B.catParte(cp.x.p,cp.parte):catDePago(cp.x.p), dps=LP.map(function(x){ return x.depto; }), cq=conceptoDePago(LP,dps,!!cp.parcial||!!(cp.parte&&cp.parte.tipo==='expensa'));
@@ -30813,7 +30818,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261217143928'; window.LUKA_BUILD=B;
+(function(){ var B='20261217151518'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
