@@ -20101,7 +20101,8 @@ html.theme-dark .plan-aviso strong { color: var(--oro); }
     var ed=(g.estado==='devuelta'&&g.historial.length)?g.historial[g.historial.length-1]:null, ev=function(k,d){ return ed&&ed[k]!=null?ed[k]:d; };
     m.innerHTML='<button class="close-btn" id="lkr-dev-close">&times;</button>'+
       '<h2 style="margin-bottom:4px;">'+(ed?'Editar devolución':'Devolver garantía')+'</h2>'+
-      '<div class="modal-sub" style="margin-bottom:14px;">'+esc(r.areaNombre||'')+' · '+esc(responsable(r))+'<br>Garantía recibida: <strong>'+money(r.garantia)+'</strong></div>'+
+      '<div class="modal-sub" style="margin-bottom:14px;">'+esc(r.areaNombre||'')+' · '+esc(responsable(r))+'</div>'+
+      '<div class="luka-form-field"><label>Garantía recibida (Bs.)</label><input type="number" id="lkr-dev-gar" min="0" step="0.01" value="'+esc(+r.garantia||0)+'"><small style="color:var(--text-secondary);font-size:12px;">Lo que se cobró de garantía en la reserva. Si se anotó mal, corríjalo aquí.</small></div>'+
       '<div class="luka-form-field"><label>Fecha de devolución</label><input type="date" id="lkr-dev-fecha" value="'+esc(ev('fecha',iso()))+'"></div>'+
       '<div class="luka-form-field"><label>Monto efectivamente devuelto (Bs.)</label><input type="number" id="lkr-dev-monto" min="0" step="0.01" value="'+esc(ev('monto',+r.garantia||0))+'"></div><div class="luka-form-field"><label>Medio</label><select id="lkr-dev-met">'+['Transferencia','QR','Efectivo'].map(function(o){ return '<option'+(ev('metodo','Transferencia')===o?' selected':'')+'>'+o+'</option>'; }).join('')+'</select></div>'+
       '<div class="luka-form-field"><label>N.º de comprobante de la devolución</label><input type="text" id="lkr-dev-comp" value="'+esc(ev('comprobante',''))+'"></div>'+
@@ -20114,6 +20115,11 @@ html.theme-dark .plan-aviso strong { color: var(--oro); }
     _('lkr-dev-save').onclick=function(){
       var en={ fecha:_('lkr-dev-fecha').value||iso(), monto:Math.round((parseFloat(_('lkr-dev-monto').value)||0)*100)/100, comprobante:(_('lkr-dev-comp').value||'').trim(), recibio:(_('lkr-dev-recibio').value||'').trim(), obs:(_('lkr-dev-obs').value||'').trim(), at:new Date().toISOString() };
       en.metodo=_('lkr-dev-met').value;
+      var gOld=+r.garantia||0, gNew=Math.round((parseFloat(_('lkr-dev-gar').value)||0)*100)/100;
+      if(en.monto>gNew+0.004){ if(confirm('Lo devuelto ('+money(en.monto)+') es más que la garantía recibida ('+money(gNew)+').\n\n¿La garantía recibida también fue de '+money(en.monto)+'? Aceptar la corrige a '+money(en.monto)+'; Cancelar deja '+money(gNew)+'.')) gNew=en.monto; }
+      if(Math.abs(gNew-gOld)>0.004){ r.garantia=gNew; if(r.pago){ var ingP=(r.pago.lineas||[]).reduce(function(a,l){ return a+(+l.monto||0); },0); r.pago.garantia=gNew; if(r.pago.lineas&&r.pago.lineas.length) r.pago.total=Math.round((ingP+gNew)*100)/100; else if(r.pago.total!=null) r.pago.total=Math.round(((+r.pago.total||0)-gOld+gNew)*100)/100; }
+        if(r.total!=null) r.total=Math.round(((+r.total||0)-gOld+gNew)*100)/100; (g.historial||[]).forEach(function(h){ h.garantia=gNew; }); }
+      en.garantia=gNew;
       if(ed){ delete en.at; Object.assign(ed,en); ed.editado=new Date().toISOString(); } else { DATA.garDevCounter=(DATA.garDevCounter||0)+1; en.no='DG-'+String(DATA.garDevCounter).padStart(5,'0'); en.garantia=+r.garantia||0; en.area=r.areaNombre||''; en.fechaEvento=r.fecha||''; g.historial.push(en); }
       g.estado='devuelta'; persist(); close(); render();
       if(typeof showSaveToast==='function') showSaveToast(ico('checkCircle',15)+(ed?' Devolución corregida':' Devolución registrada'));
@@ -24420,7 +24426,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       '<label class="full">Recibí de<input id="lke-an" value="'+esc(p.a_nombre||p.responsable||r.responsable||'')+'"></label>'+
       '<label class="full">Observación<input id="lke-obs" value="'+esc(p.obs||'')+'"></label></div>'+
       '<div class="lke-lin">'+L.map(function(l,i){ return '<div class="lke-l"><span>'+esc(l.concepto)+'</span><input type="number" min="0" step="0.5" data-i="'+i+'" value="'+l.monto+'"></div>'; }).join('')+
-      '<div class="lke-l"><span>Garantía (en custodia)</span><input type="number" min="0" step="0.5" id="lke-g" value="'+(+p.garantia||0)+'"'+(devuelta(r)?' disabled title="Ya fue devuelta: edite la devolución"':'')+'></div>'+
+      '<div class="lke-l"><span>Garantía (en custodia)</span><input type="number" min="0" step="0.5" id="lke-g" value="'+(+p.garantia||0)+'"'+(devuelta(r)?' title="Ya fue devuelta: si la corrige aquí, también se corrige en la devolución"':'')+'></div>'+
       '<div class="lke-l tot"><span>Total recibido</span><b id="lke-t"></b></div></div>'+
       '<p class="lke-err" id="lke-err"></p><div class="lke-foot"><button type="button" class="btn" id="lke-x">Cancelar</button><button type="button" class="btn primary" id="lke-ok">Guardar cambios</button></div></div>';
     bd.classList.add('open');
@@ -24433,7 +24439,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       var viejoNo=p.no;
       bd.querySelectorAll('.lke-l input[data-i]').forEach(function(i){ var l=p.lineas[+i.dataset.i]; if(l) l.monto=Math.round((+i.value||0)*100)/100; });
       p.no=no; p.fecha=$('lke-f').value||p.fecha; p.metodo=$('lke-m').value; p.recibido=$('lke-rec').value.trim(); p.a_nombre=$('lke-an').value.trim(); p.obs=$('lke-obs').value.trim();
-      if(!devuelta(r)){ var g=Math.round((+$('lke-g').value||0)*100)/100; p.garantia=g; r.garantia=g; }
+      var g=Math.round((+$('lke-g').value||0)*100)/100; p.garantia=g; r.garantia=g; if(devuelta(r)) (r.garDev.historial||[]).forEach(function(h){ h.garantia=g; });
       var ing=ingDe(p); p.total=Math.round((ing+(+p.garantia||0))*100)/100; if(r.total!=null) r.total=p.total; if((p.lineas||[]).length){ if(r.monto!=null) r.monto=+p.lineas[0].monto||0; if(r.extras!=null) r.extras=p.lineas.slice(1).reduce(function(x,l){ return x+(+l.monto||0); },0); }
       // el ingreso del reporte diario acompaña al pago
       var D=DATA.diario||(DATA.diario=[]), mov=D.filter(function(e){ return e.reservaId===r.id&&(e.tipo==='ingreso'||e.tipo==null); })[0];
@@ -31126,7 +31132,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261218163657'; window.LUKA_BUILD=B;
+(function(){ var B='20261218171110'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
