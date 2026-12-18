@@ -29578,6 +29578,11 @@ button.lkrp-b:hover{border-color:#1E4E86}
       :'<p class="lba-mut" style="margin:0">Ningún recibo de LUKA ni reserva de áreas sociales tiene este importe en fechas cercanas. Si es una expensa, falta registrarla; si es otra cosa, clasifíquela abajo.</p>')+'</section>'+
       '<section><h4>Enlazar con un N° de recibo</h4><p class="lba-mut" style="margin:0 0 6px">Aunque el monto no coincida: por ejemplo, un depósito que paga 2 recibos, o un recibo pagado en 2 depósitos. Si son varios, sepárelos con coma.</p>'+
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="lba-nrq" inputmode="numeric" placeholder="Ej.: 005388, 005389" style="flex:1 1 180px;min-height:44px"><button type="button" class="btn" id="lba-nrb" style="min-height:44px">Buscar</button></div><div id="lba-nrr"></div></section>'; }
+  /* pago que todavía no se registró en LUKA: se puede registrar en cualquier depto, aunque la sugerencia diga otra cosa */
+  function regHTML(m){ if(m.tipo!=='ingreso'||m.pagoId||m.ref||puedeRegistrar(m)||typeof window.openPayModal!=='function') return '';
+    var g=depDe(m); if(!g){ var p=B.deptoPorNombre(m.contra)||B.deptoPorHistorial(m); if(p&&p.k) g=p.k; }
+    return '<section><h4>¿Es un pago de expensas que todavía no registró?</h4><p class="lba-mut" style="margin:0 0 6px">Elija el depto y se abre su formulario de pago con el importe ('+num(Math.abs(m.imp))+'), la fecha y el método del banco. Al guardar el recibo, el depósito queda enlazado con él.</p>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><select id="lba-rgd" style="flex:1 1 160px;min-height:44px"><option value="">Elegir depto…</option>'+B.deptos().map(function(d){ return opt(d.k,d.k+(d.prop?' · '+d.prop:''),g); }).join('')+'</select><button type="button" class="btn primary" id="lba-rgb" style="min-height:44px"'+(g?'':' disabled')+'>Registrar el pago en LUKA</button></div></section>'; }
   function ccHTML(m){ if(m.imp>=0) return ''; var imp=Math.abs(m.imp), V=B.ccDe(m);
     if(V.length){ var tg=r2(V.reduce(function(a,c){ return a+B.ccGastado(c); },0)), df=r2(imp-tg);
       return '<section><h4>Caja chica</h4><p class="lba-mut" style="margin:0 0 8px">Esta transferencia repone los gastos de '+(V.length>1?'estas cajas chicas':'esta caja chica')+':</p>'+
@@ -29780,7 +29785,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
         '<ul>'+s.expl.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>'+(s.cat||s.deptos.length?'<button type="button" class="btn" id="lba-usug">Usar la sugerencia</button>':'')+
         (function(){ var v=verif(m); if(v.k!=='fecha'||!v.x) return ''; return ' <button type="button" class="btn primary" id="lba-fixf">Corregir la fecha del recibo '+esc(v.x.p.recibo_no)+'</button><p class="lba-mut" style="margin:6px 0 0">El recibo dice '+B.fCorta(String(v.x.p.fecha).slice(0,10))+' y el banco '+B.fCorta(m.fecha)+'. Manda la fecha del extracto: se abre el recibo con esa fecha para que la guarde.</p>'; })()+
         (puedeRegistrar(m)?' <button type="button" class="btn primary" id="lba-regp">Registrar el pago en LUKA</button><p class="lba-mut" style="margin:6px 0 0">Abre el formulario de pago del depto '+esc(depDe(m))+' con el importe, la fecha y el método del banco. Al volver aquí, el depósito se enlaza solo con el recibo.</p>':'')+'</section>'+
-      posiblesHTML(m)+ccHTML(m)+(B.compsHTML?B.compsHTML(m):'')+
+      posiblesHTML(m)+regHTML(m)+ccHTML(m)+(B.compsHTML?B.compsHTML(m):'')+
       '<section><h4>Clasificación administrativa</h4><div class="lba-g">'+
         '<label class="full">Concepto administrativo<input id="d-con" maxlength="160" value="'+esc(m.concepto||'')+'" placeholder="Ej.: Instalación de gabinete DVR y gestión de cables"></label>'+
         '<label>Tipo<select id="d-tipo">'+opt('ingreso','Ingreso',m.tipo)+opt('egreso','Egreso',m.tipo)+'</select></label>'+
@@ -29818,6 +29823,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(s.concepto&&!$('d-con').value) $('d-con').value=s.concepto; if(s.deptos.length&&!$('d-dep').value) $('d-dep').value=s.deptos.join(', '); if(s.bloque&&!$('d-blq').value) $('d-blq').value=s.bloque;
       if(s.periodo&&!$('d-per').value) $('d-per').value=s.periodo; if(s.comprobante&&!$('d-comp').value) $('d-comp').value=s.comprobante; };
     if($('lba-regp')) $('lba-regp').onclick=function(){ cerrar(); B.registrarPago(m); };
+    if($('lba-rgb')){ $('lba-rgd').onchange=function(){ $('lba-rgb').disabled=!this.value; }; $('lba-rgb').onclick=function(){ var k=$('lba-rgd').value; if(!k) return; if(m.sug&&m.sug.ref) m.sug=null; cerrar(); B.registrarPago(m,k); }; }
     if($('lba-nrb')){ var nrBuscar=function(){ var q=$('lba-nrq').value, nums=(q.match(/\d+/g)||[]).map(function(x){ return String(+x); }), out=$('lba-nrr'), imp=Math.abs(m.imp), us=usadosPagos();
         if(!nums.length){ out.innerHTML='<p class="lba-mut">Escriba uno o más números de recibo.</p>'; return; }
         var R=[], falta=[]; nums.forEach(function(n){ var x=pagosCache().filter(function(z){ return String(+String(z.p.recibo_no||'').replace(/\D/g,''))===n; })[0]; if(x){ if(R.indexOf(x)<0) R.push(x); } else falta.push(n); });
@@ -29901,7 +29907,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function depDe(m){ var d=(m.deptos&&m.deptos.length?m.deptos:(m.sug&&m.sug.deptos)||[]); return d.length===1?d[0]:''; }
   function puedeRegistrar(m){ if(m.tipo!=='ingreso'||m.pagoId||(m.sug&&m.sug.pagoId)||m.ref) return false; if(!(m.deptos&&m.deptos.length)&&m.sug&&(m.sug.deptoAlt||[]).length) return false; var cat=m.cat||(m.sug&&m.sug.cat); return cat==='Expensas'&&!!depDe(m)&&typeof window.openPayModal==='function'; }
   B.puedeRegistrar=puedeRegistrar;
-  B.registrarPago=function(m){ var k=depDe(m), dd=(DATA.deptos||[]).filter(function(x){ return B.nd(x.depto)===k; })[0]; if(!dd) return B.toast('No se encontró el depto '+k+' en LUKA.','error');
+  B.registrarPago=function(m,kf){ var k=kf||depDe(m), dd=(DATA.deptos||[]).filter(function(x){ return B.nd(x.depto)===k; })[0]; if(!dd) return B.toast('No se encontró el depto '+k+' en LUKA.','error');
     try{ window.openPayModal(dd.depto); }catch(e){ return B.toast('No se pudo abrir el formulario de pago.','error'); }
     setTimeout(function(){ var set=function(id,v){ var el=document.getElementById(id); if(el){ el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); } };
       set('pf-monto',Math.abs(m.imp)); set('pf-fecha',m.fecha);
@@ -31146,7 +31152,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261218172517'; window.LUKA_BUILD=B;
+(function(){ var B='20261218173039'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
