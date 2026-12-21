@@ -28300,6 +28300,13 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba .lba-seg button:first-child{border-left:0!important}
 #lba .lba-seg button.on{background:#0B2440!important;color:#fff!important;font-weight:600}
 #lba .lba-fbtn{min-height:44px}
+#lba .lba-glob{min-height:44px;border:1px solid #D9E2EC;background:#fff;color:#5B6B7F;border-radius:22px;padding:0 14px;font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}
+#lba .lba-glob.on{background:#0B2440;border-color:#0B2440;color:#fff}
+#lba .lba-gmes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+#lba .lba-gmes button{display:flex;align-items:baseline;gap:6px;min-height:36px;border:1px solid #E3E8EF;background:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:12.5px;color:#0B2440;cursor:pointer}
+#lba .lba-gmes button:hover{border-color:#1F4FD1}
+#lba .lba-gmes b{font-size:12.5px}
+#lba .lba-gmes small{color:#5B6B7F;font-size:11.5px}
 #lba .lba-fbtn b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#0B2440;color:#fff;font-size:11.5px;line-height:20px;margin-left:6px}
 #lba .lba-lnk{border:0;background:none;font:inherit;font-size:13.5px;color:#1F4FD1;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 6px;cursor:pointer}
 #lba .lba-fpan{display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 12px;padding:12px;border:1px solid #E3EAF2;border-radius:12px;background:#F6F8FB}
@@ -29288,7 +29295,30 @@ button.lkrp-b:hover{border-color:#1E4E86}
   B.movsPeriodo=movsPeriodo;
   function orden(a,b){ return a.fecha<b.fecha?-1:a.fecha>b.fecha?1:(a.orden||0)-(b.orden||0); }
   B.orden=orden;
-  function filtrar(base){ var f=S.f, q=norm(f.q);
+  /* "1.500", "1500", "1500,50", "1.500,50", "1500.5" -> número */
+  function aMonto(t){ t=String(t||'').trim(); if(!/^\d[\d.,]*$/.test(t)) return null; var n;
+    if(t.indexOf('.')>=0&&t.indexOf(',')>=0) n=t.replace(/\./g,'').replace(',','.');
+    else if(t.indexOf(',')>=0) n=/^\d{1,3}(,\d{3})+$/.test(t)?t.replace(/,/g,''):t.replace(',','.');
+    else if(t.indexOf('.')>=0) n=/^\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,''):t;
+    else n=t; n=parseFloat(n); return isNaN(n)?null:n; }
+  /* el texto buscado se parte en palabras: todas deben estar (en cualquier orden). Un número busca ese importe exacto (o ese número de depto, recibo o comprobante);
+     "500-1000" es un rango, ">1000" mayor y "<200" menor */
+  function preparaBusq(q){ var raw=String(q||'').trim().toLowerCase(); if(!raw) return null; var T=[];
+    raw.replace(/\s*(>=|<=|>|<)\s*/g,' $1').split(/\s+/).forEach(function(w){ if(!w) return; var mm;
+      if((mm=w.match(/^(>=|<=|>|<)(\d[\d.,]*)$/))&&aMonto(mm[2])!=null) return T.push({op:mm[1],n:aMonto(mm[2])});
+      if((mm=w.match(/^(\d[\d.,]*)-(\d[\d.,]*)$/))&&aMonto(mm[1])!=null&&aMonto(mm[2])!=null) return T.push({op:'r',a:Math.min(aMonto(mm[1]),aMonto(mm[2])),b:Math.max(aMonto(mm[1]),aMonto(mm[2]))});
+      var bsN=w.replace(/^bs\.?/,''); if(bsN&&aMonto(bsN)!=null) return T.push({op:'n',n:aMonto(bsN),w:norm(bsN).replace(/[^a-z0-9]/g,'')});
+      var t=norm(w).replace(/[^a-z0-9ñ]/g,''); if(t&&t!=='bs') T.push({op:'t',t:t}); });
+    return T.length?T:null; }
+  function pasaBusq(m,T){ if(!T) return true; var imp=Math.abs(m.imp), hay=null, pal=null;
+    var H=function(){ if(hay==null){ hay=norm([m.concepto,m.desc,m.glosa,m.contra,(m.deptos||[]).join(' '),m.comprobante,m.obs,m.cat,m.sub,m.sug&&m.estado!=='clasificado'?[m.sug.concepto,(m.sug.deptos||[]).join(' '),m.sug.comprobante].join(' '):''].join(' ')); pal=hay.split(/[^a-z0-9ñ]+/); } };
+    return T.every(function(x){
+      if(x.op==='n'){ if(Math.abs(imp-x.n)<0.005) return true; H(); return !!x.w&&x.w.length>=3&&pal.some(function(p){ return p===x.w||(p.indexOf(x.w)===0&&/^[a-z]+$/.test(p.slice(x.w.length)))||(/^0+\d+$/.test(p)&&+p===+x.w); }); }
+      if(x.op==='r') return imp>=x.a-0.005&&imp<=x.b+0.005;
+      if(x.op==='>') return imp>x.n; if(x.op==='<') return imp<x.n; if(x.op==='>=') return imp>=x.n-0.005; if(x.op==='<=') return imp<=x.n+0.005;
+      H(); return hay.replace(/[^a-z0-9ñ]+/g,' ').indexOf(x.t)>=0||hay.replace(/[^a-z0-9ñ]/g,'').indexOf(x.t)>=0; }); }
+  B.buscar=function(q,L){ var T=preparaBusq(q); return (L||B.D().movs).filter(function(m){ return !m.anulado&&pasaBusq(m,T); }); };
+  function filtrar(base){ var f=S.f, T=preparaBusq(f.q);
     return base.filter(function(m){
       if(f.tipo&&m.tipo!==f.tipo) return false; if(f.cat){ var tieneSug=!!(m.sug&&m.sug.cat&&m.estado!=='clasificado');
         if(f.cat==='-'){ if(m.cat||tieneSug) return false; } else if(f.cat==='~'){ if(m.cat||!tieneSug) return false; } else if(f.cat==='*'){ if(m.cat) return false; } else if(m.cat!==f.cat) return false; } if(f.sub&&m.sub!==f.sub) return false;
@@ -29296,7 +29326,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(f.dep&&(m.deptos||[]).indexOf(f.dep)<0) return false; if(f.bloque&&String(m.bloque||'').indexOf(f.bloque)<0) return false;
       if(f.estado&&(f.estado==='porclasificar'?(m.estado==='clasificado'):m.estado!==f.estado)) return false;
       if(f.extra&&f.extra.indexOf('v_')===0&&verif(m).k!==f.extra.slice(2)) return false; if(f.extra==='dup'&&!m.dupDe) return false; if(f.extra==='sincomp'&&m.comprobante) return false; if(f.extra==='sinproy'&&(m.proyecto||m.tipo!=='egreso')) return false; if(f.extra==='obs'&&!m.obs) return false;
-      if(q&&norm([m.concepto,m.desc,m.glosa,m.contra,(m.deptos||[]).join(' '),m.comprobante,m.obs,m.cat,m.sub,num(Math.abs(m.imp))].join(' ')).indexOf(q)<0) return false;
+      if(T&&!pasaBusq(m,T)) return false;
       return true; }); }
   B.filtrar=filtrar;
 
@@ -29493,7 +29523,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function nFiltros(){ var f=S.f; return ['cat','sub','proy','dep','bloque','estado','extra'].filter(function(k){ return f[k]; }).length; }
   function filtrosHTML(fijo){ var b=B.D(), f=S.f, tipo=fijo||f.tipo, cats=tipo?B.catsDe(tipo):B.catsDe('ingreso').concat(B.catsDe('egreso')), subs=f.cat&&'-~*'.indexOf(f.cat)<0?(tipo?B.subsDe(tipo,f.cat):B.subsDe('ingreso',f.cat).concat(B.subsDe('egreso',f.cat))):[];
     var deps=B.deptos(), bloques={}; deps.forEach(function(d){ if(d.bloque) bloques[d.bloque]=1; }); var nf=nFiltros(), ab=!!S.verF;
-    return '<div class="lba-fil"><label class="lba-q">'+ICQ+'<input type="search" id="lba-q" placeholder="Buscar" aria-label="Buscar concepto, nombre, depto o importe" value="'+esc(f.q)+'"></label>'+
+    return '<div class="lba-fil"><label class="lba-q">'+ICQ+'<input type="search" id="lba-q" placeholder="Buscar nombre, concepto, depto o monto" title="Varias palabras en cualquier orden. Un número busca ese monto exacto; 500-1000 es un rango; >1000 o <200 mayor o menor." aria-label="Buscar nombre, concepto, depto o monto" value="'+esc(f.q)+'"></label>'+
+      (fijo?'':'<button type="button" class="lba-glob'+(S.global?' on':'')+'" id="lba-glob" aria-pressed="'+!!S.global+'" title="Buscar en todos los extractos cargados, sin importar el periodo">'+(S.global?'En todos los extractos':'Solo este periodo')+'</button>')+
       (fijo?'':'<div class="lba-seg" role="group" aria-label="Tipo de movimiento">'+[['','Todos'],['ingreso','Ingresos'],['egreso','Egresos']].map(function(x){ return '<button type="button" data-ft="'+x[0]+'" class="'+((f.tipo||'')===x[0]?'on':'')+'" aria-pressed="'+((f.tipo||'')===x[0])+'">'+x[1]+'</button>'; }).join('')+'</div>')+
       '<button type="button" class="btn lba-fbtn'+(nf?' act':'')+'" id="lba-fbtn" aria-expanded="'+ab+'" aria-controls="lba-fpan">Filtros'+(nf?' <b>'+nf+'</b>':'')+'</button>'+(nf||f.q||f.tipo?'<button type="button" class="lba-lnk" id="lba-fx">Limpiar</button>':'')+'</div>'+
       '<div class="lba-fpan" id="lba-fpan"'+(ab?'':' hidden')+'>'+'<select data-f="cat">'+opt('','Todas las categorías',f.cat)+opt('-','Sin clasificar (sin sugerencia)',f.cat)+opt('~','Con sugerencia por confirmar',f.cat)+opt('*','Sin categoría confirmada',f.cat)+cats.filter(function(x,i){ return cats.indexOf(x)===i; }).map(function(x){ return opt(x,x,f.cat); }).join('')+'</select>'+
@@ -29508,6 +29539,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var q=root.querySelector('#lba-q'); if(q){ var t; q.oninput=function(){ var v=this.value; clearTimeout(t); t=setTimeout(function(){ S.f.q=v; S.lim=200; lst(); },180); }; }
     root.querySelectorAll('[data-f]').forEach(function(x){ x.onchange=function(){ S.f[x.dataset.f]=x.value; if(x.dataset.f==='cat') S.f.sub=''; S.lim=200; S.sel={}; ver(); }; });
     root.querySelectorAll('[data-ft]').forEach(function(x){ x.onclick=function(){ S.f.tipo=x.dataset.ft; S.lim=200; S.sel={}; ver(); }; });
+    var gb=root.querySelector('#lba-glob'); if(gb) gb.onclick=function(){ S.global=!S.global; S.lim=200; S.sel={}; ver(); var qq=$('lba-q'); if(qq){ qq.focus(); var v=qq.value; qq.value=''; qq.value=v; } };
     var fb=root.querySelector('#lba-fbtn'); if(fb) fb.onclick=function(){ S.verF=!S.verF; var p=root.querySelector('#lba-fpan'); if(p) p.hidden=!S.verF; fb.setAttribute('aria-expanded',String(!!S.verF)); fijarAlto(); };
     var fx=root.querySelector('#lba-fx'); if(fx) fx.onclick=function(){ limpiarF(); ver(); }; }
   B.enlazarFiltros=enlazarFiltros;
@@ -29638,17 +29670,24 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function cabLista(){ var o=S.orden, th=function(k,t){ return '<button type="button" data-ord="'+k+'">'+t+(o.k===k?(o.d>0?' ↑':' ↓'):'')+'</button>'; };
     return '<div class="lba-row cab"><label class="ck"><input type="checkbox" id="lba-all" title="Seleccionar todos"></label>'+th('fecha','Fecha')+th('concepto','Concepto administrativo')+th('dep','Depto')+th('cat','Categoría')+th('proy','Proyecto')+th('imp','Importe')+th('estado','Estado')+'</div>'; }
   var VISIBLES=[];
+  /* buscador general: desde cuándo, y cuántos y cuánto por mes */
+  function resumenGlobal(L){ if(!L.length) return ' <span class="lba-mut">en todos los extractos</span>'; var O=L.slice().sort(orden), G={}, ks=[];
+    O.forEach(function(m){ var k=m.fecha.slice(0,7); if(!G[k]){ G[k]={n:0,t:0}; ks.push(k); } G[k].n++; G[k].t+=m.imp; });
+    return ' <span class="lba-mut">en todos los extractos, del '+fCorta(O[0].fecha)+' al '+fCorta(O[O.length-1].fecha)+'</span>'+
+      (S.f.q&&ks.length>1&&ks.length<=36?'<div class="lba-gmes">'+ks.map(function(k){ return '<button type="button" data-gm="'+k+'" title="Ir a '+esc(B.titulo?B.titulo(mesTxt(k)):mesTxt(k))+'"><span>'+esc(mesTxt(k))+'</span><b>'+G[k].n+'</b><small>'+(G[k].t<0?'−':'')+num(Math.abs(r2(G[k].t)))+'</small></button>'; }).join('')+'</div>':''); }
   function ordenar(L){ var o=S.orden, k=o.k, g=function(m){ if(k==='imp') return Math.abs(m.imp); if(k==='dep') return (m.deptos||[]).join(','); if(k==='proy'){ var p=B.proyecto(m.proyecto); return p?p.nombre:''; } if(k==='concepto') return m.concepto||''; if(k==='cat') return (m.cat||'')+(m.sub||''); if(k==='estado') return m.estado; return m.fecha+String(1e6+(m.orden||0)); };
     return L.slice().sort(function(a,b){ var x=g(a), y=g(b); return (x<y?-1:x>y?1:0)*o.d; }); }
-  function lista(){ var box=$('lba-l'); if(!box) return; var base=box.dataset.tipo?movsPeriodo().filter(function(m){ return m.tipo===box.dataset.tipo; }):movsPeriodo();
+  function movsTodos(){ var c=S.f.cuenta; return B.D().movs.filter(function(m){ return !m.anulado&&(!c||m.cuenta===c); }); }
+  function lista(){ var box=$('lba-l'); if(!box) return; var GL=!!S.global&&!!$('lba-glob'), src=GL?movsTodos():movsPeriodo(), base=box.dataset.tipo?src.filter(function(m){ return m.tipo===box.dataset.tipo; }):src;
     if(box.dataset.pend) base=base.filter(function(m){ return m.estado!=='clasificado'; });
     var L=ordenar(filtrar(base)); VISIBLES=L;
     var ti=r2(L.filter(function(m){ return m.imp>0; }).reduce(function(s,m){ return s+m.imp; },0)), te=r2(L.filter(function(m){ return m.imp<0; }).reduce(function(s,m){ return s-m.imp; },0));
-    var todosPer=box.dataset.pend?[]:movsPeriodo(), varias=B.D().cuentas.length>1&&!S.f.cuenta, sdp=varias||!todosPer.length?null:saldos(todosPer), hayFiltro=Object.keys(S.f).some(function(k){ return k!=='cuenta'&&S.f[k]; });
+    var todosPer=box.dataset.pend||GL?[]:movsPeriodo(), varias=B.D().cuentas.length>1&&!S.f.cuenta, sdp=varias||!todosPer.length?null:saldos(todosPer), hayFiltro=Object.keys(S.f).some(function(k){ return k!=='cuenta'&&S.f[k]; });
     var tiP=r2(todosPer.filter(function(m){ return m.imp>0; }).reduce(function(s,m){ return s+m.imp; },0)), teP=r2(todosPer.filter(function(m){ return m.imp<0; }).reduce(function(s,m){ return s-m.imp; },0));
     $('lba-tot').innerHTML=(sdp&&sdp.ini!=null&&!box.dataset.tipo?'<div class="lba-saldos"><div><span>Saldo inicial</span><b>'+money(sdp.ini)+'</b><small>'+fCorta(todosPer.slice().sort(orden)[0].fecha)+'</small></div><i>+</i><div><span>Ingresos</span><b class="in">'+money(tiP)+'</b></div><i>−</i><div><span>Egresos</span><b>'+money(teP)+'</b></div><i>=</i><div><span>Saldo final</span><b>'+(sdp.fin==null?'–':money(sdp.fin))+'</b><small>'+fCorta(todosPer.slice().sort(orden).pop().fecha)+'</small></div></div>'+(hayFiltro?'<p class="lba-mut" style="margin:0 0 6px">Los saldos son de toda la cuenta en el periodo; la lista de abajo está filtrada.</p>':''):(varias&&!box.dataset.pend?'<p class="lba-mut" style="margin:0 0 6px">Hay varias cuentas: elija una para ver su saldo inicial y final.</p>':''))+
-      '<b>'+L.length+'</b> movimientos · ingresos <b class="in">'+money(ti)+'</b> · egresos <b>'+money(te)+'</b>';
-    if(!L.length){ box.classList.remove('dos'); box.innerHTML='<div class="lba-empty"><b>Nada con estos filtros</b>Cambie el periodo o limpie los filtros.</div>'; masivo(); return; }
+      '<b>'+L.length+'</b> movimientos · ingresos <b class="in">'+money(ti)+'</b> · egresos <b>'+money(te)+'</b>'+(GL?resumenGlobal(L):'');
+    $('lba-tot').onclick=function(e){ var x=e.target.closest&&e.target.closest('[data-gm]'); if(!x) return; S.global=false; S.per.modo='mes'; S.per.mes=x.dataset.gm; S.mesR=x.dataset.gm; S.lim=200; pintar(); };
+    if(!L.length){ box.classList.remove('dos'); box.innerHTML='<div class="lba-empty"><b>Nada con estos filtros</b>'+(GL?'No hay movimientos con esa búsqueda en ningún extracto.':'Cambie el periodo, busque en todos los extractos o limpie los filtros.')+'</div>'; masivo(); return; }
     /* sin filtro de tipo: dos bloques, ingresos a un lado y egresos al otro */
     if(!box.dataset.tipo&&!S.f.tipo){ box.classList.add('dos');
       $('lba-tot').innerHTML+=' <label class="lba-ord">Ordenar <select id="lba-ordsel">'+[['fecha|-1','Fecha: reciente primero'],['fecha|1','Fecha: antiguo primero'],['imp|-1','Importe: mayor primero'],['imp|1','Importe: menor primero'],['estado|1','Estado']].map(function(o){ var on=(S.orden.k+'|'+S.orden.d)===o[0]; return '<option value="'+o[0]+'"'+(on?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></label>';
@@ -31154,7 +31193,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261218180107'; window.LUKA_BUILD=B;
+(function(){ var B='20261221100555'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
