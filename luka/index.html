@@ -21780,7 +21780,7 @@ html.theme-dark .plan-aviso strong { color: var(--oro); }
   function nombreEd(){ return (DATA.config&&DATA.config.nombreEdificio)||''; }
   function wa(tel,txt){ var t=String(tel||'').replace(/\D/g,''); if(t&&t.length<=8) t='591'+t; return 'https://wa.me/'+(t||'')+'?text='+encodeURIComponent(txt); }
   function mensaje(dep,a){
-    return 'Hola'+(a.propietario?' '+a.propietario.split(' ')[0]:'')+', le saluda Bramar Group.\n\nYa puede ver su estado de cuenta, descargar sus recibos, enviar comprobantes y reservar áreas sociales en el portal de copropietarios:\n'+PORTAL_URL+'\n\nEdificio: '+nombreEd()+'\nDepartamento: '+dep+'\nCódigo de acceso: '+fmt(a.codigo)+'\n\nAl entrar puede crear su propia contraseña. No comparta este código.';
+    return 'Hola'+(a.propietario?' '+a.propietario.split(' ')[0]:'')+', le saluda la Administración'+(nombreEd()?' del '+nombreEd():'')+'.\n\nYa puede ver su estado de cuenta, descargar sus recibos, enviar comprobantes y reservar áreas sociales en el portal de copropietarios:\n'+PORTAL_URL+'\n\nEdificio: '+nombreEd()+'\nDepartamento: '+dep+'\nCódigo de acceso: '+fmt(a.codigo)+'\n\nAl entrar puede crear su propia contraseña. No comparta este código.';
   }
 
   /* ---------------- Panel «Portal de propietarios» ---------------- */
