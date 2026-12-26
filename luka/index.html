@@ -23267,7 +23267,9 @@ html.lk-modal-abierto,html.lk-modal-abierto body{overflow:hidden!important}
 #modal-content .phr-actions{grid-column:2;display:flex!important;gap:6px;flex-wrap:wrap;justify-content:flex-start;margin:4px 0 0!important}
 #modal-content .phr-actions .btn{height:32px!important;min-height:32px!important;padding:0 10px!important;font-size:12.5px!important;border-radius:8px!important;gap:5px;white-space:nowrap}
 #modal-content .phr-actions .btn svg{width:13px;height:13px}
-#modal-content .pay-history-row.lk-phr{grid-template-columns:22px minmax(0,1fr);align-items:start;gap:2px 10px;padding:12px 2px!important}
+#modal-content .pay-history-row.lk-phr{grid-template-columns:minmax(0,1fr);align-items:start;gap:2px 10px;padding:12px 2px!important}
+#modal-content .lk-phr .phr-check{display:none!important}
+#modal-content .lk-phr .phr-main,#modal-content .lk-phr .phr-actions{grid-column:1!important}
 #modal-content .lk-phr .phr-check{display:flex;align-items:center;justify-content:center;padding-top:2px}
 #modal-content .lk-phr .phr-check input{width:16px;height:16px;accent-color:#1F4FD1;cursor:pointer}
 #modal-content .lk-phr .phr-check input:disabled{cursor:default}
@@ -23292,8 +23294,8 @@ html.lk-modal-abierto,html.lk-modal-abierto body{overflow:hidden!important}
 @media (max-width:640px){
   #modal-content .pay-history-row{grid-template-columns:22px minmax(0,1fr)}
   #modal-content .phr-actions{grid-column:2;justify-content:flex-start;flex-wrap:wrap}
-  #modal-content .pay-history-row.lk-phr{grid-template-columns:22px minmax(0,1fr)}
-  #modal-content .lk-phr .phr-actions{grid-column:2;margin:6px 0 0!important}
+  #modal-content .pay-history-row.lk-phr{grid-template-columns:minmax(0,1fr)}
+  #modal-content .lk-phr .phr-actions{grid-column:1;margin:6px 0 0!important}
   #modal-content .phr-con{white-space:normal}
 }
 /* Configuración: expensas por período y correos/Drive */
@@ -31377,7 +31379,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261226125120'; window.LUKA_BUILD=B;
+(function(){ var B='20261226125338'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
