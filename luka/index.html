@@ -28473,6 +28473,13 @@ button.lkrp-b:hover{border-color:#1E4E86}
   #lba .lba-tool{flex:1 1 100%;margin:0;border-top:1px solid #EEF2F7;padding:6px 0}
   #lba .lba-masm{left:auto;right:0}
 }
+/* movimiento completo (clasificado y verificado) */
+#lba-ov .lba-comp{border:1px solid #1F4FD1;border-radius:12px;padding:12px 14px;background:#F5F8FF}
+#lba-ov .lba-comp h4{color:#1F4FD1}
+#lba-ov .lba-comp-t{margin:2px 0 8px;color:#0B2440}
+#lba-ov .lba-comp-d{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:0 0 10px;font-size:13px}
+#lba-ov .lba-comp-d dt{color:#5B6B7F}
+#lba-ov .lba-comp-d dd{margin:0;color:#0B2440}
 /* caja chica vinculada */
 .lba-cc{border:1px solid #E3E8EF;border-radius:10px;padding:10px 12px;margin:0 0 8px}
 .lba-cch{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -29928,7 +29935,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   /* ---------------- ficha del movimiento ---------------- */
   B.abrirDet=function(id){ var m=B.mov(id); if(!m) return; S.det=id; var b=B.D(), s=m.sug||B.sugerir(m,usadosPagos()), cu=B.cuenta(m.cuenta), ex=b.extractos.filter(function(x){ return x.id===m.extracto; })[0];
     var ov=$('lba-ov'); if(!ov){ ov=document.createElement('div'); ov.id='lba-ov'; document.body.appendChild(ov); }
-    var deps=B.deptos(), catsT=B.catsDe(m.tipo);
+    var deps=B.deptos(), catsT=B.catsDe(m.tipo), vf=verif(m), COMP=m.estado==='clasificado'&&!!m.cat&&vf.k==='ok';
     ov.innerHTML='<div class="lba-dr" role="dialog" aria-label="Movimiento"><div class="lba-drh"><div><b>'+(m.imp>=0?'Ingreso':'Egreso')+' de '+money(Math.abs(m.imp))+'</b><span>'+B.fLarga(m.fecha)+(m.hora?' · '+esc(m.hora):'')+'</span></div><button type="button" class="btn" id="lba-dx">Cerrar</button></div><div class="lba-drb">'+
       '<section class="lba-orig"><h4>Datos del banco <span>(no se modifican)</span></h4><dl>'+
         '<dt>Descripción</dt><dd>'+esc(m.desc||'–')+'</dd><dt>Glosa</dt><dd>'+esc(m.glosa||'–')+'</dd><dt>Remitente o beneficiario</dt><dd>'+esc(m.contra||'–')+'</dd>'+
@@ -29936,12 +29943,15 @@ button.lkrp-b:hover{border-color:#1E4E86}
         '<dt>Cuenta</dt><dd>'+esc(nombreCuenta(cu)||'–')+'</dd><dt>Extracto</dt><dd>'+(ex?esc(ex.archivo)+(m.pagina?' · página '+m.pagina:''):'–')+'</dd>'+
         (m.orig?'<dt>Lectura corregida</dt><dd>Original: '+esc(m.orig.fecha)+' · '+num(m.orig.imp)+' · '+esc(m.orig.desc||'')+'</dd>':'')+'</dl>'+
         '<button type="button" class="lba-lnk" id="lba-corr">Corregir un error de lectura</button><div id="lba-corrf"></div></section>'+
-      '<section class="lba-sug'+(s.cat?'':' vacia')+'"><h4>Sugerencia'+(s.cat?' · '+s.conf+'% de confianza':'')+'</h4>'+(s.cat?'<p><b>'+esc(s.cat)+(s.sub?' / '+esc(s.sub):'')+'</b>'+(s.concepto?' · '+esc(s.concepto):'')+'</p>':'')+
+      (COMP?'<section class="lba-comp"><h4>Completo</h4><p class="lba-comp-t"><b>'+esc(m.cat)+(m.sub?' / '+esc(m.sub):'')+'</b>'+(m.concepto?' · '+esc(m.concepto):'')+'</p>'+
+        '<dl class="lba-comp-d"><dt>Verificado</dt><dd>'+esc(vf.d||vf.t||'Sí')+'</dd>'+((m.deptos||[]).length?'<dt>Depto</dt><dd>'+esc(m.deptos.join(', '))+'</dd>':'')+(m.periodo?'<dt>Periodo</dt><dd>'+esc(mesTxt(m.periodo))+'</dd>':'')+(m.comprobante?'<dt>Comprobante</dt><dd>'+esc(m.comprobante)+'</dd>':'')+(m.clasif&&m.clasif.f?'<dt>Confirmado</dt><dd>'+fCorta(m.clasif.f.slice(0,10))+(m.clasif.u?' · '+esc(m.clasif.u):'')+'</dd>':'')+'</dl>'+
+        '<button type="button" class="btn" id="lba-edcl">Editar la clasificación</button></section>':'')+
+      (COMP?'':'<section class="lba-sug'+(s.cat?'':' vacia')+'"><h4>Sugerencia'+(s.cat?' · '+s.conf+'% de confianza':'')+'</h4>'+(s.cat?'<p><b>'+esc(s.cat)+(s.sub?' / '+esc(s.sub):'')+'</b>'+(s.concepto?' · '+esc(s.concepto):'')+'</p>':'')+
         '<ul>'+s.expl.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>'+(s.cat||s.deptos.length?'<button type="button" class="btn" id="lba-usug">Usar la sugerencia</button>':'')+
         (function(){ var v=verif(m); if(v.k!=='fecha'||!v.x) return ''; return ' <button type="button" class="btn primary" id="lba-fixf">Corregir la fecha del recibo '+esc(v.x.p.recibo_no)+'</button><p class="lba-mut" style="margin:6px 0 0">El recibo dice '+B.fCorta(String(v.x.p.fecha).slice(0,10))+' y el banco '+B.fCorta(m.fecha)+'. Manda la fecha del extracto: se abre el recibo con esa fecha para que la guarde.</p>'; })()+
-        (puedeRegistrar(m)?' <button type="button" class="btn primary" id="lba-regp">Registrar el pago en LUKA</button><p class="lba-mut" style="margin:6px 0 0">Abre el formulario de pago del depto '+esc(depDe(m))+' con el importe, la fecha y el método del banco. Al volver aquí, el depósito se enlaza solo con el recibo.</p>':'')+'</section>'+
+        (puedeRegistrar(m)?' <button type="button" class="btn primary" id="lba-regp">Registrar el pago en LUKA</button><p class="lba-mut" style="margin:6px 0 0">Abre el formulario de pago del depto '+esc(depDe(m))+' con el importe, la fecha y el método del banco. Al volver aquí, el depósito se enlaza solo con el recibo.</p>':'')+'</section>')+
       posiblesHTML(m)+regHTML(m)+ccHTML(m)+(B.compsHTML?B.compsHTML(m):'')+
-      '<section><h4>Clasificación administrativa</h4><div class="lba-g">'+
+      '<section id="lba-clsec"'+(COMP?' hidden':'')+'><h4>Clasificación administrativa</h4><div class="lba-g">'+
         '<label class="full">Concepto administrativo<input id="d-con" maxlength="160" value="'+esc(m.concepto||'')+'" placeholder="Ej.: Instalación de gabinete DVR y gestión de cables"></label>'+
         '<label>Tipo<select id="d-tipo">'+opt('ingreso','Ingreso',m.tipo)+opt('egreso','Egreso',m.tipo)+'</select></label>'+
         '<label>Estado<select id="d-est">'+Object.keys(B.ESTADOS).map(function(k){ return opt(k,B.ESTADOS[k],m.estado); }).join('')+'</select></label>'+
@@ -29973,6 +29983,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       var p={id:B.nid('p'),nombre:n.trim(),centro:$('d-cc').value||'',activo:true,desc:'',creado:new Date().toISOString()}; b.proyectos.push(p); this.insertAdjacentHTML('afterbegin',''); var o=document.createElement('option'); o.value=p.id; o.textContent=p.nombre; this.insertBefore(o,this.lastElementChild); this.value=p.id; };
     var cerrar=function(){ ov.classList.remove('open'); document.body.style.overflow=''; S.det=null; };
     $('lba-dx').onclick=cerrar; ov.onclick=function(e){ if(e.target===ov) cerrar(); };
+    if($('lba-edcl')) $('lba-edcl').onclick=function(){ var sc=$('lba-clsec'); sc.hidden=!sc.hidden; this.textContent=sc.hidden?'Editar la clasificación':'Ocultar la clasificación'; if(!sc.hidden) sc.scrollIntoView({block:'start',behavior:'smooth'}); };
     if($('lba-usug')) $('lba-usug').onclick=function(){ if(s.tipo&&s.tipo!==$('d-tipo').value){ $('d-tipo').value=s.tipo; $('d-tipo').onchange(); }
       if(s.cat){ $('d-cat').value=s.cat; $('d-sub').dataset.v=s.sub||''; subs(); } if(s.proyecto) $('d-proy').value=s.proyecto; if(s.centro){ $('d-cc').value=s.centro; ccAuto=s.centro; }
       if(s.concepto&&!$('d-con').value) $('d-con').value=s.concepto; if(s.deptos.length&&!$('d-dep').value) $('d-dep').value=s.deptos.join(', '); if(s.bloque&&!$('d-blq').value) $('d-blq').value=s.bloque;
@@ -31309,7 +31320,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261226122758'; window.LUKA_BUILD=B;
+(function(){ var B='20261226123300'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
