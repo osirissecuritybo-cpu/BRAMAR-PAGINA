@@ -8729,23 +8729,38 @@ function openModal(deptoCode) {
     ? d.historial_pagos.slice().sort().reverse().map(h => `<span class="hist-date">${fmtDate(h)}</span>`).join('')
     : `<span style="color:var(--text-muted)">Sin registros de pago</span>`;
 
-  const verificados = d.pagos_registrados.filter(p => p.verificado).length;
+  const bancoDe = (p) => { try { return (window.lkBanco && window.lkBanco.depositosDeRecibo) ? window.lkBanco.depositosDeRecibo(p.id) : []; } catch (e) { return []; } };
+  const fCortaF = (f) => String(f || '').slice(0, 10).split('-').reverse().join('/');
+  const escF = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const verificados = d.pagos_registrados.filter(p => p.verificado || bancoDe(p).length).length;
   const registeredHtml = d.pagos_registrados.length
-    ? d.pagos_registrados.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => `
-        <div class="pay-history-row">
-          <label class="phr-check no-print" title="Marcar como verificado / revisado" style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
-            <input type="checkbox" data-verificar-idx="${i}" ${p.verificado ? 'checked' : ''} style="margin-top:3px;">
+    ? d.pagos_registrados.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => { const bk = bancoDe(p), ok = bk.length > 0;
+        const est = ok ? `<span class="phr-bk ok" title="Enlazado en Banco y auditoría">Banco ${bk.map(m => fCortaF(m.fecha) + (bk.length > 1 ? ' ' + fmtMoney(Math.abs(m.imp)) : '')).join(' + ')}</span>`
+          : (p.historico ? '<span class="phr-bk">Recibo físico anterior</span>' : (p.verificado ? '<span class="phr-bk ok">Verificado</span>' : ''));
+        return `
+        <div class="pay-history-row lk-phr">
+          <label class="phr-check no-print" title="${ok ? 'Verificado con el extracto del banco' : 'Marcar como revisado'}">
+            <input type="checkbox" data-verificar-idx="${i}" ${(p.verificado || ok) ? 'checked' : ''} ${ok ? 'disabled' : ''}>
           </label>
           <div class="phr-main">
-            <strong>${fmtMoney(p.monto)}</strong> · ${p.metodo} · ${fmtDate(p.fecha)} ${p.verificado ? `<span style="color:var(--good); font-size:11.5px; font-weight:600;">${icon('checkCircle', 12)} Verificado</span>` : ''}<br>
-            <span style="color:var(--text-muted)">${p.concepto}${p.recibo_no ? ' · Recibo #' + p.recibo_no : ''}</span>
+            <div class="phr-l1"><span class="phr-con">${escF(p.concepto || 'Pago')}</span><span class="phr-amt">${fmtMoney(p.monto)}</span></div>
+            <div class="phr-l2">${p.recibo_no ? 'Recibo ' + escF(p.recibo_no) + ' · ' : ''}${fmtDate(p.fecha)} · ${escF(p.metodo || '')}${p.a_nombre ? ' · ' + escF(p.a_nombre) : ''} ${est}</div>
           </div>
           <div class="phr-actions no-print">
-            <button class="btn small" data-reprint-idx="${i}" title="Ver / imprimir este recibo">${icon('printer', 13)} Recibo</button>
-            <button class="btn small danger-outline" data-anular-idx="${i}" title="Anular este pago y restaurar la deuda">${icon('trash', 13)} Anular</button>
+            <button class="btn small" data-reprint-idx="${i}" title="Ver / imprimir este recibo">Recibo</button>
+            <button class="btn small phr-anu" data-anular-idx="${i}" title="Anular este pago y restaurar la deuda">Anular</button>
           </div>
-        </div>`).join('')
-    : `<span style="color:var(--text-muted); font-size:13px;">Aún no se registraron pagos desde esta pizarra</span>`;
+        </div>`; }).join('')
+    : `<span style="color:var(--text-muted); font-size:13px;">Aún no se registraron pagos de este depto</span>`;
+  /* depósitos del banco que son de este depto y todavía no tienen recibo */
+  let sinReciboHtml = '';
+  try { const SR = (window.lkBanco && window.lkBanco.depositosSinRecibo) ? window.lkBanco.depositosSinRecibo(d.depto) : [];
+    if (SR.length) sinReciboHtml = `<div class="modal-section lk-sr"><h3>Depósitos del banco sin recibo <span class="lk-sr-n">${SR.length}</span></h3>
+      <p class="lk-sr-p">Están en los extractos cargados en Banco y auditoría y son de este depto, pero no tienen recibo en LUKA.</p>
+      ${SR.map(o => `<div class="lk-sr-r"><div><div class="phr-l1"><span class="phr-con">${escF(o.m.glosa || o.m.concepto || 'Depósito')}</span><span class="phr-amt">${fmtMoney(Math.abs(o.m.imp))}</span></div>
+        <div class="phr-l2">${fmtDate(o.m.fecha)} · ${escF(o.m.contra || o.m.desc || '')} · <span class="lk-sr-por">${escF(o.por)}</span></div></div>
+        <button type="button" class="btn small primary" data-sr-reg="${escF(o.m.id)}">Registrar pago</button></div>`).join('')}</div>`;
+  } catch (e) { sinReciboHtml = ''; }
 
   const prepagadosHtml = (d.mesesPrepagados && d.mesesPrepagados.length)
     ? `<div class="modal-section">
@@ -8839,8 +8854,9 @@ function openModal(deptoCode) {
       <div style="font-size:15px; font-weight:600;">${d.ultimo_pago ? fmtDate(d.ultimo_pago) : 'Sin registro'}</div>
     </div>
 
+    ${sinReciboHtml}
     <div class="modal-section">
-      <h3>Pagos registrados en esta pizarra${d.pagos_registrados.length ? ` <span style="font-weight:400; font-size:12.5px; color:var(--text-muted);">(${verificados} de ${d.pagos_registrados.length} verificados)</span>` : ''}</h3>
+      <h3>Pagos registrados${d.pagos_registrados.length ? ` <span style="font-weight:400; font-size:12.5px; color:var(--text-muted);">(${verificados} de ${d.pagos_registrados.length} verificados)</span>` : ''}</h3>
       ${registeredHtml}
     </div>
 
@@ -8879,6 +8895,9 @@ function openModal(deptoCode) {
     });
   });
 
+  document.querySelectorAll('#modal-content [data-sr-reg]').forEach(bt => {
+    bt.addEventListener('click', () => { const B = window.lkBanco, m = B && B.mov && B.mov(bt.dataset.srReg); if (!m) return; closeModal(); const k = (B.deptos().find(x => String(x.depto) === String(d.depto)) || {}).k || d.depto; B.registrarPago(m, k); });
+  });
   // Marca/desmarca un pago como "verificado" · deja un historial checkeable, sin tocar montos ni deuda
   document.querySelectorAll('#modal-content [data-verificar-idx]').forEach(chk => {
     chk.addEventListener('change', () => {
@@ -18324,8 +18343,10 @@ html.theme-dark .plan-aviso strong { color: var(--oro); }
       const actions=rp.parentNode; if(!actions || actions.querySelector('.lk-edit-pago')) return;
       const idx=rp.getAttribute('data-reprint-idx');
       const eb=document.createElement('button'); eb.type='button'; eb.className='lk-edit-pago no-print'; eb.title='Editar recibo / fecha';
-      eb.innerHTML=ico('edit',13)+' Editar';
-      eb.addEventListener('click',ev=>{ ev.stopPropagation(); editPago(deptoCode, parseInt(idx,10)); });
+      eb.innerHTML='Editar'; eb.className='btn small lk-edit-pago no-print';
+      eb.addEventListener('click',ev=>{ ev.stopPropagation(); const dd=(typeof findDepto==='function'?findDepto(deptoCode):null), pp=dd&&dd.pagos_registrados[parseInt(idx,10)];
+        if(window.lukaEditarRecibo&&dd&&pp) return window.lukaEditarRecibo(dd.depto, pp.id, function(){ try{ setTimeout(function(){ openModal(dd.id||dd.depto); },0); }catch(e){} });
+        editPago(deptoCode, parseInt(idx,10)); });
       actions.insertBefore(eb, rp);
     });
   }
@@ -23246,9 +23267,34 @@ html.lk-modal-abierto,html.lk-modal-abierto body{overflow:hidden!important}
 #modal-content .phr-actions{grid-column:2;display:flex!important;gap:6px;flex-wrap:wrap;justify-content:flex-start;margin:4px 0 0!important}
 #modal-content .phr-actions .btn{height:32px!important;min-height:32px!important;padding:0 10px!important;font-size:12.5px!important;border-radius:8px!important;gap:5px;white-space:nowrap}
 #modal-content .phr-actions .btn svg{width:13px;height:13px}
+#modal-content .pay-history-row.lk-phr{grid-template-columns:22px minmax(0,1fr);align-items:start;gap:2px 10px;padding:12px 2px!important}
+#modal-content .lk-phr .phr-check{display:flex;align-items:center;justify-content:center;padding-top:2px}
+#modal-content .lk-phr .phr-check input{width:16px;height:16px;accent-color:#1F4FD1;cursor:pointer}
+#modal-content .lk-phr .phr-check input:disabled{cursor:default}
+#modal-content .lk-phr .phr-actions{grid-column:2;margin:6px 0 0!important;flex-wrap:wrap;gap:6px}
+#modal-content .phr-l1{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+#modal-content .phr-con{font-size:14px;font-weight:600;color:#0B2440;min-width:0;line-height:1.35}
+#modal-content .phr-amt{font-size:14px;font-weight:700;color:#0B2440;white-space:nowrap;font-variant-numeric:tabular-nums}
+#modal-content .phr-l2{font-size:12.5px;color:#5B6B7F;margin-top:2px;line-height:1.5}
+#modal-content .phr-bk{display:inline-block;font-size:11.5px;font-weight:600;color:#5B6B7F;border:1px solid #E3E8EF;border-radius:6px;padding:0 6px;margin-left:2px;white-space:nowrap}
+#modal-content .phr-bk.ok{color:#1F4FD1;border-color:#C9D7F6;background:#F5F8FF}
+#modal-content .lk-phr .phr-actions .btn{height:30px!important;min-height:30px!important;border:1px solid #E3E8EF!important;background:#fff!important;color:#0B2440!important;font-weight:600}
+#modal-content .lk-phr .phr-actions .btn:hover{border-color:#1F4FD1!important;color:#1F4FD1!important}
+#modal-content .lk-phr .phr-actions .btn.phr-anu{border-color:transparent!important;color:#8A97A8!important;font-weight:500}
+#modal-content .lk-phr .phr-actions .btn.phr-anu:hover{color:#B42318!important;border-color:#F3C5C0!important}
+#modal-content .lk-sr{border:1px solid #1F4FD1;border-radius:12px;padding:12px 14px!important;background:#F5F8FF}
+#modal-content .lk-sr h3{color:#1F4FD1}
+#modal-content .lk-sr-n{display:inline-block;background:#1F4FD1;color:#fff;border-radius:10px;font-size:11.5px;padding:0 7px;margin-left:4px;vertical-align:1px}
+#modal-content .lk-sr .lk-sr-p{display:block!important;font-size:12.5px;color:#5B6B7F;margin:0 0 6px}
+#modal-content .lk-sr-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #DCE5F7}
+#modal-content .lk-sr-por{color:#1F4FD1}
+#modal-content .lk-sr-r .btn{min-height:36px;white-space:nowrap}
 @media (max-width:640px){
   #modal-content .pay-history-row{grid-template-columns:22px minmax(0,1fr)}
   #modal-content .phr-actions{grid-column:2;justify-content:flex-start;flex-wrap:wrap}
+  #modal-content .pay-history-row.lk-phr{grid-template-columns:22px minmax(0,1fr)}
+  #modal-content .lk-phr .phr-actions{grid-column:2;margin:6px 0 0!important}
+  #modal-content .phr-con{white-space:normal}
 }
 /* Configuración: expensas por período y correos/Drive */
 .lk40-sec h3{margin:0 0 14px}
@@ -23671,6 +23717,7 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
     if(plan){ pd.appendChild(plan); plan.style.cssText='display:block!important;margin-top:14px'; }
     var pre=seccion(mc,/meses prepagados/i); if(pre){ pd.appendChild(pre); pre.style.setProperty('display','block','important'); }
     if(!pd.children.length) pd.innerHTML='<div class="f41-vacio">Sin pendientes</div>';
+    var sr=mc.querySelector('.lk-sr'); if(sr){ pd.insertBefore(sr,pd.firstChild); sr.style.setProperty('display','block','important'); }
     // PAGOS
     var pp=w.querySelector('[data-p=pagos]'), rows=mc.querySelectorAll('.pay-history-row');
     rows.forEach(function(r){ var a=r.querySelector('.phr-actions'); r.querySelectorAll(':scope > .pb-ficha-ver, :scope > button').forEach(function(b){ if(a){ b.classList.add('small'); a.insertBefore(b,a.firstChild); } }); pp.appendChild(r); });
@@ -28600,6 +28647,16 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function edificio(){ try{ return (typeof buildingName==='function'?buildingName():'')||DATA.config.nombreEdificio||'Edificio'; }catch(e){ return 'Edificio'; } }
   function nd(s){ return String(s==null?'':s).toUpperCase().replace(/[\s.\-]+/g,'').replace(/^(DEPTO|DPTO|DEP)/,''); }
   B.esInterno=function(m){ return !!m&&m.cat==='Movimientos internos'; };
+  /* para la ficha del depto: depósitos enlazados a un recibo, y depósitos del depto que no tienen recibo */
+  B.depositosDeRecibo=function(pid){ if(!DATA.banco||!pid) return []; return (DATA.banco.movs||[]).filter(function(m){ return m.tipo==='ingreso'&&!m.anulado&&m.pagoId&&String(m.pagoId).split(',').indexOf(pid)>=0; }).sort(function(a,b){ return a.fecha<b.fecha?-1:1; }); };
+  B.depositosSinRecibo=function(depto){ if(!DATA.banco||!(DATA.banco.movs||[]).length) return []; var x=B.deptos().filter(function(z){ return String(z.depto)===String(depto); })[0], k=x?x.k:nd(depto), out=[];
+    (DATA.banco.movs||[]).forEach(function(m){ if(m.tipo!=='ingreso'||m.anulado||m.pagoId||m.ref||B.esInterno(m)) return; if(m.estado==='clasificado'&&m.cat&&m.cat!=='Expensas') return; var sg=m.sug||{}; if(sg.ref||sg.pagoId) return; if(sg.cat&&sg.cat!=='Expensas'&&m.estado!=='clasificado'&&!(m.deptos||[]).length) return;
+      var por='';
+      if((m.deptos||[]).indexOf(k)>=0) por='asignado al depto';
+      else if((sg.deptos||[]).indexOf(k)>=0) por='sugerido por LUKA';
+      else { var pn=B.deptoPorNombre(m.contra); if(pn&&pn.k===k) por='por el nombre del remitente'; else { var ph=B.deptoPorHistorial(m); if(ph&&ph.k===k) por='por depósitos anteriores'; } }
+      if(por) out.push({m:m,por:por}); });
+    return out.sort(function(a,b){ return a.m.fecha<b.m.fecha?1:-1; }); };
   /* caja chica: transferencias del banco que reponen los gastos de una o varias cajas chicas */
   B.cajas=function(){ return Array.isArray(DATA.cajasChicas)?DATA.cajasChicas:[]; };
   B.ccGastado=function(c){ return r2((c.items||[]).reduce(function(a,it){ return a+(parseFloat(it.monto)||0); },0)); };
@@ -31320,7 +31377,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261226123300'; window.LUKA_BUILD=B;
+(function(){ var B='20261226125120'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
