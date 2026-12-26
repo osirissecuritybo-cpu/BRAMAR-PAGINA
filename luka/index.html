@@ -1113,6 +1113,19 @@
   .pay-item .tag.asc { background: var(--series-blue-bg); color: var(--series-blue); }
   .pay-item .tag.extra-c { background: var(--warning-bg); color: #8a5f00; }
   .pay-items-toolbar { display: flex; gap: 10px; margin-top: 6px; font-size: 12px; }
+  .form-field label.pf-hist-l, .pf-hist-l { display:flex; gap:10px; align-items:flex-start; cursor:pointer; border:1px solid var(--border,#E3E8EF); border-radius:10px; padding:10px 12px; min-height:44px; }
+  .pf-hist-l input { margin-top:3px; width:18px; height:18px; flex:0 0 auto; }
+  .pf-hist-l b { display:block; font-size:13.5px; color:#0B2440; }
+  .pf-hist-l small { display:block; font-size:12px; color:var(--text-secondary,#5B6B7F); font-weight:400; line-height:1.4; margin-top:2px; }
+  .pf-hist-anio { display:flex; align-items:center; gap:12px; margin:6px 0 8px; }
+  .pf-hist-anio b { font-size:15px; color:#0B2440; min-width:48px; text-align:center; }
+  .pf-hist-anio button { width:40px; height:40px; border:1px solid var(--border,#E3E8EF); background:#fff; border-radius:8px; font-size:18px; cursor:pointer; color:#0B2440; }
+  .pf-hist-meses { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+  .pf-hist-meses button { min-height:44px; border:1px solid var(--border,#E3E8EF); background:#fff; border-radius:8px; font:inherit; font-size:13px; color:#0B2440; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15; }
+  .pf-hist-meses button small { font-size:9.5px; color:var(--text-secondary,#5B6B7F); }
+  .pf-hist-meses button.on { background:#0B2440; border-color:#0B2440; color:#fff; }
+  .pf-hist-meses button.on small { color:#C9D6EA; }
+  @media (max-width:520px){ .pf-hist-meses { grid-template-columns:repeat(4,1fr); } }
   .pay-order-error {
     margin-top: 8px; padding: 10px 12px; border-radius: 9px; font-size: 12.5px; line-height: 1.4;
     background: var(--critical-bg); color: var(--critical); border: 1px solid var(--critical);
@@ -8968,7 +8981,27 @@ function openPayModal(deptoCode) {
         <div class="hint">Editable · escribe el número del recibo físico que estás usando. El siguiente sugerido se calcula a partir de este.</div>
       </div>
 
-      <div class="form-field">
+      <div class="form-field pf-hist-f">
+        <label class="pf-hist-l"><input type="checkbox" id="pf-hist"> <span><b>Recibo físico anterior al sistema</b><small>Para cargar en digital un recibo que ya entregaste antes de que LUKA empezara (por ejemplo, el de enero). Solo guarda el registro: no cambia la deuda, no mueve el correlativo y no suma a la caja del día.</small></span></label>
+      </div>
+      <div class="form-field" id="pf-hist-box" style="display:none">
+        <label>Concepto del recibo</label>
+        <select id="pf-hist-con">
+          <option value="Expensas">Expensas</option>
+          <option value="Cuota extraordinaria ascensor">Cuota extraordinaria ascensor</option>
+          <option value="Multas y cargos">Multas y cargos</option>
+          <option value="Otro">Otro concepto</option>
+        </select>
+        <input type="text" id="pf-hist-otro" placeholder="Escriba el concepto" style="display:none;margin-top:8px">
+        <div id="pf-hist-meses-w">
+          <label style="margin-top:12px">Meses que cubre el recibo</label>
+          <div class="pf-hist-anio"><button type="button" id="pf-hist-ap" aria-label="Año anterior">‹</button><b id="pf-hist-a"></b><button type="button" id="pf-hist-an" aria-label="Año siguiente">›</button></div>
+          <div class="pf-hist-meses" id="pf-hist-meses"></div>
+          <div class="hint" id="pf-hist-sel">Toque uno o varios meses.</div>
+        </div>
+      </div>
+
+      <div class="form-field" id="pf-deudas-f">
         <label>Selecciona qué deudas se están pagando</label>
         <div class="pay-items" id="pay-items">
           ${items.length ? items.map((it, i) => `
@@ -9029,6 +9062,38 @@ function openPayModal(deptoCode) {
   document.getElementById('pay-modal-backdrop').classList.add('open');
   document.getElementById('pay-modal-close').addEventListener('click', closePayModal);
   document.getElementById('pf-cancel').addEventListener('click', closePayModal);
+
+  /* ---- recibo físico anterior al sistema ---- */
+  const histSel = {};             // 'Enero|2026' -> true
+  let histAnio = new Date().getFullYear();
+  const histOrig = { recibo: document.getElementById('pf-recibo-no').value, monto: document.getElementById('pf-monto').value };
+  const pintarHistMeses = () => {
+    document.getElementById('pf-hist-a').textContent = histAnio;
+    document.getElementById('pf-hist-meses').innerHTML = MESES_LARGOS.map(m => {
+      const k = m + '|' + histAnio, pagado = (d.pagos_registrados || []).some(p => !p._anulado && (p.meses_cubiertos || []).some(c => c.mes === m && String(c.anio) === String(histAnio) && (!c.tipo || c.tipo === 'mes' || c.tipo === 'adelanto')));
+      return `<button type="button" data-k="${k}" class="${histSel[k] ? 'on' : ''}${pagado ? ' pagado' : ''}" title="${pagado ? 'Ya hay un recibo registrado para este mes' : ''}">${m.slice(0, 3)}${pagado ? '<small>con recibo</small>' : ''}</button>`;
+    }).join('');
+    const ks = Object.keys(histSel).filter(k => histSel[k]);
+    document.getElementById('pf-hist-sel').textContent = ks.length ? 'Seleccionado: ' + ks.map(k => k.replace('|', ' ')).join(', ') : 'Toque uno o varios meses.';
+  };
+  document.getElementById('pf-hist-meses').addEventListener('click', ev => { const b = ev.target.closest('button[data-k]'); if (!b) return; histSel[b.dataset.k] = !histSel[b.dataset.k]; pintarHistMeses(); });
+  document.getElementById('pf-hist-ap').addEventListener('click', () => { histAnio--; pintarHistMeses(); });
+  document.getElementById('pf-hist-an').addEventListener('click', () => { histAnio++; pintarHistMeses(); });
+  document.getElementById('pf-hist-con').addEventListener('change', function () {
+    document.getElementById('pf-hist-otro').style.display = this.value === 'Otro' ? '' : 'none';
+    document.getElementById('pf-hist-meses-w').style.display = this.value === 'Expensas' ? '' : 'none';
+  });
+  document.getElementById('pf-hist').addEventListener('change', function () {
+    const on = this.checked;
+    document.getElementById('pf-hist-box').style.display = on ? '' : 'none';
+    document.getElementById('pf-deudas-f').style.display = on ? 'none' : '';
+    ['pf-repartir', 'pf-overpay', 'pf-distribution'].forEach(id => { const x = document.getElementById(id); if (x) x.style.visibility = on ? 'hidden' : ''; });
+    const rn = document.getElementById('pf-recibo-no'), mo = document.getElementById('pf-monto'), fe = document.getElementById('pf-fecha');
+    setTimeout(() => rn.dispatchEvent(new Event('input')), 0);
+    if (on) { rn.value = ''; rn.placeholder = 'N.º del recibo físico'; mo.value = ''; fe.value = ''; histAnio = new Date().getFullYear(); pintarHistMeses(); rn.focus(); }
+    else { rn.value = histOrig.recibo; rn.placeholder = ''; mo.value = histOrig.monto; fe.value = todayISO(); }
+    const bt = document.querySelector('#pay-form button[type=submit]'); if (bt) bt.innerHTML = on ? icon('checkCircle', 15) + ' Guardar recibo físico' : icon('checkCircle', 15) + ' Confirmar pago e imprimir recibo';
+  });
 
   // Texto predeterminado (editable) del campo "Recibido por" según el método de pago elegido.
   const METODO_RECIBIDO_DEFAULT = {
@@ -9212,6 +9277,26 @@ function openPayModal(deptoCode) {
   document.getElementById('pay-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const monto = parseFloat(document.getElementById('pf-monto').value || 0);
+    if (document.getElementById('pf-hist') && document.getElementById('pf-hist').checked) {
+      const aviso = t => { showSaveToast(icon('alertTriangle', 15) + ' ' + t); };
+      const reciboNo = document.getElementById('pf-recibo-no').value.trim();
+      const fecha = document.getElementById('pf-fecha').value;
+      const con = document.getElementById('pf-hist-con').value, otro = document.getElementById('pf-hist-otro').value.trim();
+      const metodoSel = document.querySelector('#pf-metodo-group input[name="metodo"]:checked');
+      const meses = Object.keys(histSel).filter(k => histSel[k]).map(k => { const [mes, anio] = k.split('|'); return { mes, anio }; })
+        .sort((a, b) => monthIdx(a.mes, a.anio) - monthIdx(b.mes, b.anio));
+      if (!reciboNo) { aviso('Escriba el número del recibo físico.'); document.getElementById('pf-recibo-no').focus(); return; }
+      if (!(monto > 0)) { aviso('Escriba el monto del recibo.'); document.getElementById('pf-monto').focus(); return; }
+      if (!fecha) { aviso('Escriba la fecha del recibo.'); document.getElementById('pf-fecha').focus(); return; }
+      if (con === 'Expensas' && !meses.length) { aviso('Elija el mes o los meses que cubre el recibo.'); return; }
+      if (con === 'Otro' && !otro) { aviso('Escriba el concepto del recibo.'); document.getElementById('pf-hist-otro').focus(); return; }
+      if (!metodoSel) { aviso('Elija el método de pago.'); return; }
+      const norm6 = x => String(x || '').replace(/\D/g, '').replace(/^0+/, '');
+      const dup = (DATA.deptos || []).map(x => ({ x, p: (x.pagos_registrados || []).find(p => !p._anulado && norm6(p.recibo_no) && norm6(p.recibo_no) === norm6(reciboNo)) })).find(o => o.p);
+      if (dup && !confirm('El recibo ' + reciboNo + ' ya está registrado en el depto ' + dup.x.depto + ' (' + dup.p.fecha + ', ' + fmtMoney(dup.p.monto) + ').\n\n¿Guardarlo igual?')) return;
+      registrarReciboFisico(d, { reciboNo, fecha, monto, metodo: metodoSel.value, recibido: document.getElementById('pf-recibido').value.trim(), obs: document.getElementById('pf-obs').value.trim(), concepto: con === 'Otro' ? otro : con, meses });
+      return;
+    }
     if (!(monto > 0)) return;
     if (!validarOrdenExpensas()) {
       errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -9255,6 +9340,33 @@ function closePayModal() {
 document.getElementById('pay-modal-backdrop').addEventListener('click', (e) => {
   if (e.target.id === 'pay-modal-backdrop') closePayModal();
 });
+
+// ---- Recibo físico anterior al sistema: solo el registro (no cambia la deuda, no mueve el correlativo, no suma a la caja) ----
+function registrarReciboFisico(d, o) {
+  const n = o.meses.length, cuotaMes = n ? Math.round(o.monto / n * 100) / 100 : 0;
+  const mesesCubiertos = o.meses.map((m, i) => ({ mes: m.mes, anio: String(m.anio), tipo: 'mes', parcial: false,
+    monto: i === n - 1 ? Math.round((o.monto - cuotaMes * (n - 1)) * 100) / 100 : cuotaMes }));
+  const porAnio = {}; o.meses.forEach(m => { (porAnio[m.anio] = porAnio[m.anio] || []).push(m.mes.toLowerCase()); });
+  const concepto = o.concepto === 'Expensas' && n ? 'Expensas ' + Object.keys(porAnio).map(a => porAnio[a].join(', ') + ' ' + a).join(' · ') : o.concepto;
+  const hoy = todayISO().split('-').reverse().join('/');
+  DATA.pagoCounter = (DATA.pagoCounter || 0) + 1;
+  const pago = {
+    id: 'p' + DATA.pagoCounter, recibo_no: o.reciboNo, fecha: o.fecha, monto: o.monto, metodo: o.metodo, recibido: o.recibido,
+    obs: (o.obs ? o.obs + ' · ' : '') + 'Recibo físico anterior al sistema, cargado el ' + hoy,
+    concepto, meses_pagados: o.meses.map(m => m.mes + ' ' + m.anio), depto: d.depto, bloque: d.bloque, saldo_restante: d.total_debt,
+    meses_cubiertos: mesesCubiertos, historico: true, fisico: true, cargado: new Date().toISOString(),
+    _anula: { meses: [], ascensor: 0, cargos: [], adelanto: 0, prepagados: [] },
+  };
+  try { const x = window.lukaNombreElegido && window.lukaNombreElegido(); if (x) { pago.a_nombre = x.n; pago.a_nombre_tipo = x.t; } } catch (e) {}
+  d.pagos_registrados = d.pagos_registrados || [];
+  d.pagos_registrados.push(pago);
+  closePayModal();
+  renderSummary();
+  renderGrid();
+  showSaveToast(icon('checkCircle', 15) + ' Recibo ' + o.reciboNo + ' cargado en el depto ' + d.depto + '. No cambió la deuda ni el correlativo.');
+  openReceipt(d, pago);
+  autosaveIfLinked();
+}
 
 // ---- Apply payment to the SELECTED debt items (oldest months first inside the selection) ----
 function registrarPago(d, monto, metodo, fecha, recibido, obs, reciboNo, seleccion, imputacion) {
@@ -9639,7 +9751,7 @@ function buildReceiptBoxHTML(d, pago) {
         <div class="r-total-label">Monto pagado</div>
         <div class="r-total-value">${fmtMoney(pago.monto)}</div>
       </div>
-      <div class="r-balance-row"><span>Saldo pendiente tras este pago</span><strong>${fmtMoney(pago.saldo_restante)}</strong></div>
+      ${pago.historico ? '<div class="r-balance-row"><span>Recibo físico anterior al sistema</span><strong>Copia digital</strong></div>' : `<div class="r-balance-row"><span>Saldo pendiente tras este pago</span><strong>${fmtMoney(pago.saldo_restante)}</strong></div>`}
 
       <div class="r-qr-row">
         <div class="r-qr">${qrSVG}</div>
@@ -18953,7 +19065,7 @@ html.theme-dark .plan-aviso strong { color: var(--oro); }
               warn.style.display='block';
               warn.style.background='#fdecea'; warn.style.color='#b7281a'; warn.style.border='1px solid #f3b4ad';
               warn.textContent='⚠ El recibo '+pad(r2.dups[0].n)+' ya fue usado'+(r2.dups[0].info&&r2.dups[0].info.depto?(' (Depto '+r2.dups[0].info.depto+')'):'')+'. Los recibos no se repiten.';
-            } else if(r2.skipped.length){
+            } else if(r2.skipped.length && !(document.getElementById('pf-hist')&&document.getElementById('pf-hist').checked)){
               warn.style.display='block';
               warn.style.background='#fdf3d7'; warn.style.color='#7a5b00'; warn.style.border='1px solid #efd48a';
               warn.textContent='⚠ Te estás salteando '+r2.skipped.length+' recibo(s): '+r2.skipped.slice(0,8).map(pad).join(', ')+(r2.skipped.length>8?'…':'');
@@ -23907,6 +24019,7 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
   function nombreElegido(){ var f=document.getElementById('pf-anom'); if(!f||!actual) return null; var t=f.dataset.t;
     var n=t==='propietario'?actual.pr:t==='inquilino'?actual.iq:(f.querySelector('#pf-anom-otro').value||'').trim();
     return n?{n:n,t:t}:null; }
+  window.lukaNombreElegido=function(){ try{ return nombreElegido(); }catch(e){ return null; } };
   function envolver(){
     if(typeof window.openPayModal!=='function'||typeof window.registrarPago!=='function'||typeof window.buildReceiptBoxHTML!=='function') return false;
     var op=window.openPayModal; window.openPayModal=function(code){ var r=op.apply(this,arguments); try{ var d=(typeof findDepto==='function')?findDepto(code):null; if(d) poner(d); }catch(e){} return r; };
@@ -26774,7 +26887,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       concepto:pago.concepto||'Sin dato', obs:pago.obs||'',
       lista:{titulo:'Meses cubiertos por este pago', filas:mesesDe(pago).map(function(m){ return {t:m.mes+' '+m.anio, v:m.monto, nota:m.tipo==='adelanto'?'Adelanto':(m.parcial?'Parcial':'Pagado'), tipo:m.tipo==='adelanto'?'info':'ok'}; })},
       monto:{label:'Monto pagado', valor:+pago.monto||0},
-      lado:{label:'Saldo pendiente tras este pago', valor:+pago.saldo_restante||0, alerta:!cancel},
+      lado:pago.historico?null:{label:'Saldo pendiente tras este pago', valor:+pago.saldo_restante||0, alerta:!cancel},
       selloDigital:cancel?'CANCELADO':'PAGO RECIBIDO',
       qr:(typeof receiptQRText==='function')?receiptQRText(d,pago):String(pago.recibo_no),
       pie:pieTxt('Recibo válido como comprobante de pago'),
