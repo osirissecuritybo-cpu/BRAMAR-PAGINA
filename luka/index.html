@@ -8734,8 +8734,9 @@ function openModal(deptoCode) {
   const escF = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const verificados = d.pagos_registrados.filter(p => p.verificado || bancoDe(p).length).length;
   const registeredHtml = d.pagos_registrados.length
-    ? d.pagos_registrados.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => { const bk = bancoDe(p), ok = bk.length > 0;
-        const est = ok ? `<span class="phr-bk ok" title="Enlazado en Banco y auditoría">Banco ${bk.map(m => fCortaF(m.fecha) + (bk.length > 1 ? ' ' + fmtMoney(Math.abs(m.imp)) : '')).join(' + ')}</span>`
+    ? d.pagos_registrados.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => { const bk = bancoDe(p), difM = bk.find(m => { try { const x = window.lkBanco.fechaDistinta(m); return x && x.p.id === p.id; } catch (e) { return false; } }), ok = bk.length > 0 && !difM;
+        const est = difM ? `<span class="phr-bk mal" title="${escF(p.metodo || '')}: el recibo y el depósito deben tener la misma fecha (solo el efectivo puede depositarse después)">Banco ${fCortaF(difM.fecha)} · otra fecha</span><button type="button" class="phr-fix no-print" data-fixf-idx="${i}" data-fixf-f="${escF(difM.fecha)}">Usar la fecha del banco</button>`
+          : ok ? `<span class="phr-bk ok" title="Enlazado en Banco y auditoría">Banco ${bk.map(m => fCortaF(m.fecha) + (bk.length > 1 ? ' ' + fmtMoney(Math.abs(m.imp)) : '')).join(' + ')}</span>`
           : (p.historico ? '<span class="phr-bk">Recibo físico anterior</span>' : (p.verificado ? '<span class="phr-bk ok">Verificado</span>' : ''));
         return `
         <div class="pay-history-row lk-phr">
@@ -8899,6 +8900,9 @@ function openModal(deptoCode) {
 
   { const h = document.querySelector('#modal-content .lk-sr-h'); if (h) h.addEventListener('click', () => { const sec = h.closest('.lk-sr'); sec.classList.toggle('on'); window.__lkSrOpen = sec.classList.contains('on'); h.setAttribute('aria-expanded', window.__lkSrOpen); });
     const vm = document.querySelector('#modal-content .lk-sr-vm'); if (vm) vm.addEventListener('click', () => { vm.closest('.lk-sr').classList.add('todo'); vm.remove(); }); }
+  document.querySelectorAll('#modal-content [data-fixf-idx]').forEach(bt => {
+    bt.addEventListener('click', ev => { ev.stopPropagation(); if (typeof window.lukaEditPago === 'function') window.lukaEditPago(d.depto, parseInt(bt.dataset.fixfIdx, 10), bt.dataset.fixfF); });
+  });
   document.querySelectorAll('#modal-content [data-sr-reg]').forEach(bt => {
     bt.addEventListener('click', () => { const B = window.lkBanco, m = B && B.mov && B.mov(bt.dataset.srReg); if (!m) return; closeModal(); const k = (B.deptos().find(x => String(x.depto) === String(d.depto)) || {}).k || d.depto; B.registrarPago(m, k); });
   });
@@ -23284,6 +23288,8 @@ html.lk-modal-abierto,html.lk-modal-abierto body{overflow:hidden!important}
 #modal-content .phr-l2{font-size:12.5px;color:#5B6B7F;margin-top:2px;line-height:1.5}
 #modal-content .phr-bk{display:inline-block;font-size:11.5px;font-weight:600;color:#5B6B7F;border:1px solid #E3E8EF;border-radius:6px;padding:0 6px;margin-left:2px;white-space:nowrap}
 #modal-content .phr-bk.ok{color:#1F4FD1;border-color:#C9D7F6;background:#F5F8FF}
+#modal-content .phr-bk.mal{color:#B42318;border-color:#F3C5C0;background:#FEF3F2}
+#modal-content .phr-fix{border:0;background:none;color:#B42318;font:inherit;font-size:12px;font-weight:600;text-decoration:underline;cursor:pointer;padding:4px 2px;margin-left:4px}
 #modal-content .lk-phr .phr-actions .btn{height:30px!important;min-height:30px!important;border:1px solid #E3E8EF!important;background:#fff!important;color:#0B2440!important;font-weight:600}
 #modal-content .lk-phr .phr-actions .btn:hover{border-color:#1F4FD1!important;color:#1F4FD1!important}
 #modal-content .lk-phr .phr-actions .btn.phr-anu{border-color:transparent!important;color:#8A97A8!important;font-weight:500}
@@ -29741,7 +29747,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   var _vc={k:'',P:null};
   function pagosCache(){ var k=B.D().movs.length+'|'+(DATA.deptos||[]).reduce(function(s,d){ return s+(d.pagos_registrados||[]).length; },0); if(_vc.k!==k){ _vc={k:k,P:B.pagosBanco(true)}; } return _vc.P; }
   /* recibo enlazado cuya fecha no es la del extracto (en efectivo la fecha puede ser anterior: se deposita después) */
-  function fechaDistinta(m){ if(!m.pagoId||m.enlaceManual) return null; var ids=String(m.pagoId).split(',');
+  function fechaDistinta(m){ if(!m.pagoId) return null; var ids=String(m.pagoId).split(',');
     var tit=B.esTitular(m);
     return pagosCache().filter(function(x){ if(ids.indexOf(x.p.id)<0||x.ef||String(x.p.fecha).slice(0,10)===m.fecha) return false;
       if(tit){ var dfT=Math.round((new Date(m.fecha)-new Date(String(x.p.fecha).slice(0,10)))/864e5); if(dfT>0&&dfT<=60) return false; }
@@ -31394,7 +31400,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261226125654'; window.LUKA_BUILD=B;
+(function(){ var B='20261226125927'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
