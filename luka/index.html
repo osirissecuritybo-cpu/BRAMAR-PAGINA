@@ -8752,14 +8752,16 @@ function openModal(deptoCode) {
           </div>
         </div>`; }).join('')
     : `<span style="color:var(--text-muted); font-size:13px;">Aún no se registraron pagos de este depto</span>`;
-  /* depósitos del banco que son de este depto y todavía no tienen recibo */
+  /* depósitos del banco que son de este depto y todavía no tienen recibo: una línea plegada; al abrirla, una lista compacta */
   let sinReciboHtml = '';
   try { const SR = (window.lkBanco && window.lkBanco.depositosSinRecibo) ? window.lkBanco.depositosSinRecibo(d.depto) : [];
-    if (SR.length) sinReciboHtml = `<div class="modal-section lk-sr"><h3>Depósitos del banco sin recibo <span class="lk-sr-n">${SR.length}</span></h3>
-      <p class="lk-sr-p">Están en los extractos cargados en Banco y auditoría y son de este depto, pero no tienen recibo en LUKA.</p>
-      ${SR.map(o => `<div class="lk-sr-r"><div><div class="phr-l1"><span class="phr-con">${escF(o.m.glosa || o.m.concepto || 'Depósito')}</span><span class="phr-amt">${fmtMoney(Math.abs(o.m.imp))}</span></div>
-        <div class="phr-l2">${fmtDate(o.m.fecha)} · ${escF(o.m.contra || o.m.desc || '')} · <span class="lk-sr-por">${escF(o.por)}</span></div></div>
-        <button type="button" class="btn small primary" data-sr-reg="${escF(o.m.id)}">Registrar pago</button></div>`).join('')}</div>`;
+    if (SR.length) {
+      const limpiaG = (m) => { let g = String(m.glosa || '').trim(); const k = g.search(/glosa\s*:/i); if (k >= 0) g = g.slice(k).replace(/^glosa\s*:\s*/i, ''); g = g.replace(/remitente\s*:.*?(?=glosa|$)/i, '').trim(); if (!g || /^sin referencia$/i.test(g)) g = 'Sin glosa'; g = g.toLowerCase(); return g.charAt(0).toUpperCase() + g.slice(1); };
+      const tot = SR.reduce((a, o) => a + Math.abs(o.m.imp), 0), abierto = !!window.__lkSrOpen, VIS = 6;
+      const fila = (o, i) => `<div class="lk-sr-r${i >= VIS ? ' mas' : ''}" title="${escF((o.m.contra || '') + ' · ' + o.por)}"><span class="f">${fCortaF(o.m.fecha)}</span><span class="g">${escF(limpiaG(o.m))}</span><span class="a">${fmtMoney(Math.abs(o.m.imp))}</span><button type="button" class="lk-sr-b" data-sr-reg="${escF(o.m.id)}">Registrar</button></div>`;
+      sinReciboHtml = `<div class="modal-section lk-sr${abierto ? ' on' : ''}"><button type="button" class="lk-sr-h" aria-expanded="${abierto}"><span><b>${SR.length}</b> ${SR.length === 1 ? 'depósito del banco sin recibo' : 'depósitos del banco sin recibo'}</span><span class="t">${fmtMoney(tot)}<i></i></span></button>
+        <div class="lk-sr-body">${SR.map(fila).join('')}${SR.length > VIS ? `<button type="button" class="lk-sr-vm">Ver ${SR.length - VIS} más</button>` : ''}<p class="lk-sr-p">De los extractos de Banco y auditoría. Toque «Registrar» para crear su recibo.</p></div></div>`;
+    }
   } catch (e) { sinReciboHtml = ''; }
 
   const prepagadosHtml = (d.mesesPrepagados && d.mesesPrepagados.length)
@@ -8895,6 +8897,8 @@ function openModal(deptoCode) {
     });
   });
 
+  { const h = document.querySelector('#modal-content .lk-sr-h'); if (h) h.addEventListener('click', () => { const sec = h.closest('.lk-sr'); sec.classList.toggle('on'); window.__lkSrOpen = sec.classList.contains('on'); h.setAttribute('aria-expanded', window.__lkSrOpen); });
+    const vm = document.querySelector('#modal-content .lk-sr-vm'); if (vm) vm.addEventListener('click', () => { vm.closest('.lk-sr').classList.add('todo'); vm.remove(); }); }
   document.querySelectorAll('#modal-content [data-sr-reg]').forEach(bt => {
     bt.addEventListener('click', () => { const B = window.lkBanco, m = B && B.mov && B.mov(bt.dataset.srReg); if (!m) return; closeModal(); const k = (B.deptos().find(x => String(x.depto) === String(d.depto)) || {}).k || d.depto; B.registrarPago(m, k); });
   });
@@ -23284,13 +23288,24 @@ html.lk-modal-abierto,html.lk-modal-abierto body{overflow:hidden!important}
 #modal-content .lk-phr .phr-actions .btn:hover{border-color:#1F4FD1!important;color:#1F4FD1!important}
 #modal-content .lk-phr .phr-actions .btn.phr-anu{border-color:transparent!important;color:#8A97A8!important;font-weight:500}
 #modal-content .lk-phr .phr-actions .btn.phr-anu:hover{color:#B42318!important;border-color:#F3C5C0!important}
-#modal-content .lk-sr{border:1px solid #1F4FD1;border-radius:12px;padding:12px 14px!important;background:#F5F8FF}
-#modal-content .lk-sr h3{color:#1F4FD1}
-#modal-content .lk-sr-n{display:inline-block;background:#1F4FD1;color:#fff;border-radius:10px;font-size:11.5px;padding:0 7px;margin-left:4px;vertical-align:1px}
-#modal-content .lk-sr .lk-sr-p{display:block!important;font-size:12.5px;color:#5B6B7F;margin:0 0 6px}
-#modal-content .lk-sr-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #DCE5F7}
-#modal-content .lk-sr-por{color:#1F4FD1}
-#modal-content .lk-sr-r .btn{min-height:36px;white-space:nowrap}
+#modal-content .lk-sr{border:1px solid #DCE5F7;border-radius:12px;padding:0!important;background:#fff;overflow:hidden;margin-bottom:14px}
+#modal-content .lk-sr-h{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:0;background:#F5F8FF;font:inherit;font-size:13.5px;color:#0B2440;cursor:pointer;text-align:left}
+#modal-content .lk-sr-h b{color:#1F4FD1}
+#modal-content .lk-sr-h .t{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
+#modal-content .lk-sr-h i{width:8px;height:8px;border-right:2px solid #5B6B7F;border-bottom:2px solid #5B6B7F;transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+#modal-content .lk-sr.on .lk-sr-h i{transform:rotate(-135deg);margin-top:4px}
+#modal-content .lk-sr-body{display:none;padding:2px 14px 10px}
+#modal-content .lk-sr.on .lk-sr-body{display:block}
+#modal-content .lk-sr-r{display:grid;grid-template-columns:74px minmax(0,1fr) auto auto;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid #F0F3F8;font-size:13px}
+#modal-content .lk-sr-r.mas{display:none}
+#modal-content .lk-sr.todo .lk-sr-r.mas{display:grid}
+#modal-content .lk-sr-r .f{color:#5B6B7F;font-variant-numeric:tabular-nums}
+#modal-content .lk-sr-r .g{color:#0B2440;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modal-content .lk-sr-r .a{font-weight:600;color:#0B2440;white-space:nowrap;font-variant-numeric:tabular-nums}
+#modal-content .lk-sr-b{border:0;background:none;color:#1F4FD1;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:8px 0 8px 6px}
+#modal-content .lk-sr-b:hover{text-decoration:underline}
+#modal-content .lk-sr-vm{border:0;background:none;color:#1F4FD1;font:inherit;font-size:12.5px;cursor:pointer;padding:8px 0}
+#modal-content .lk-sr .lk-sr-p{display:block!important;font-size:11.5px;color:#8A97A8;margin:6px 0 0}
 @media (max-width:640px){
   #modal-content .pay-history-row{grid-template-columns:22px minmax(0,1fr)}
   #modal-content .phr-actions{grid-column:2;justify-content:flex-start;flex-wrap:wrap}
@@ -31379,7 +31394,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261226125338'; window.LUKA_BUILD=B;
+(function(){ var B='20261226125654'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
