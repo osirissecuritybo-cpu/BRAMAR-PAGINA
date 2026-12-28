@@ -8055,9 +8055,11 @@ function panelDataMerged() {
   try { if ((DATA.config || {}).panelSegunBanco !== false) { const R = panelBancoMes();
     const desde = (DATA.config || {}).panelDesde, MN = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     d.months = d.months || {};
-    Object.keys(R).forEach(k => { if (d.months[k] || R[k].parcial || !R[k].n || (desde && k < desde)) return;
+    const llev = (DATA.config || {}).panelBancoMeses || [];
+    Object.keys(R).forEach(k => { if (d.months[k] || R[k].parcial || !R[k].n || (desde && k < desde && llev.indexOf(k) < 0)) return;
       d.months[k] = { key: k, year: +k.slice(0, 4), monthIdx: +k.slice(5, 7) - 1, monthName: MN[+k.slice(5, 7) - 1], items: [], nota: null, ingresosVariosItems: [], ingresosExpensaItems: [], ingresosAscensorItems: [], extraBlocks: [],
         totals: { gastosFijos: 0, gastosMantenimiento: 0, ingresoEsperado: 0, ingresoCobrado: 0, ingresoMesActual: 0, ingresoMorosidad: 0, ingresoAdelantado: 0, ingresosExtra: 0, ingresoAscensor: 0, totalEgresos: 0, totalIngresos: 0, ganancia: 0 } }; });
+    { const o = {}; Object.keys(d.months).sort().forEach(k => { o[k] = d.months[k]; }); d.months = o; }
     Object.keys(d.months || {}).forEach(k => { const X = R[k]; if (!X || X.parcial || !X.n) return; const M = d.months[k], T = M.totals || (M.totals = {});
       M.totalsPanel = Object.assign({}, T); M.banco = X;
       T.totalIngresos = Math.round((X.ing + X.garIn) * 100) / 100; T.totalEgresos = Math.round((X.egr + X.garOut) * 100) / 100; T.ganancia = Math.round((T.totalIngresos - T.totalEgresos) * 100) / 100; }); } } catch (e) {}
@@ -30598,6 +30600,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var kp=function(n,p,e,d,nota){ return '<div><span>'+n+'</span><b>'+money(p)+'</b><small>Panel</small><b>'+money(e)+'</b><small>Extracto</small><em class="'+(Math.abs(d)<0.01?'ok':'mal')+'">'+(Math.abs(d)<0.01?'Cuadra':'Falta cuadrar '+(d>0?'+':'−')+num(Math.abs(d)))+(nota?'<small> · '+nota+'</small>':'')+'</em></div>'; };
     var nI=[D.garB>0.005?num(D.garB)+' de garantías':'',efI>0.005?num(efI)+' en efectivo':''].filter(Boolean).join(' y '), nE=efE>0.005?num(efE)+' en efectivo':'';
     var notaPF=''; try{ if(S.per.modo==='mes'){ var PU=B.puente(S.per.mes); if(PU) notaPF=puenteHTML(PU); } }catch(e){}
+    try{ var cfg=DATA.config||{}, km=S.per.mes; if(S.per.modo==='mes'&&cfg.panelDesde&&km<cfg.panelDesde){ var est=(cfg.panelBancoMeses||[]).indexOf(km)>=0;
+      notaPF='<div class="pu" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span style="font-size:13px;color:#0B2440">'+(est?esc(B.titulo(mesTxt(km)))+' está en el Panel financiero con los ingresos y gastos de este extracto.':'El Panel financiero empieza en '+esc(mesTxt(cfg.panelDesde))+'. '+esc(B.titulo(mesTxt(km)))+' no aparece ahí.')+'</span>'+bt(est?'Quitar del Panel':'Llevar '+esc(mesTxt(km))+' al Panel financiero','id="pv-llevar"',!est)+'</div>'+notaPF; } }catch(e){}
     try{ var ET=B.efectivoTesorero(); if(ET&&ET.M.length){ var nm=B.titulo(ET.nombre), ult=ET.M[ET.M.length-1];
       notaPF+='<details class="pu"><summary>Efectivo entregado a '+esc(nm)+' y lo que depositó<span>'+(Math.abs(ult.acc)<0.01?'Todo el efectivo está depositado':ult.acc>0?'Por depositar al '+esc(mesTxt(ult.k))+': '+money(ult.acc):'Depositó '+money(-ult.acc)+' más de lo registrado en efectivo')+'</span></summary><div style="padding:0 14px 14px;overflow-x:auto"><table class="pu-tb"><thead><tr><th>Mes</th><th>Cobrado en efectivo<small>recibos y reservas</small></th><th>Depositado por '+esc(nm)+'</th><th>Diferencia del mes</th><th>Por depositar al cierre</th></tr></thead><tbody>'+
         ET.M.map(function(x){ return '<tr'+(x.k===S.per.mes?' class="on"':'')+'><td>'+esc(B.titulo(mesTxt(x.k)))+'</td><td>'+num(x.cob)+'<small>'+x.nCob+'</small></td><td>'+num(x.dep)+'<small>'+x.nDep+'</small></td><td class="'+(Math.abs(x.dif)<0.01?'':x.dif>0?'m':'b')+'">'+(x.dif>0?'+':x.dif<0?'−':'')+num(Math.abs(x.dif))+'</td><td class="'+(x.acc>0.01?'m':'')+'"><b>'+(x.acc<0?'−':'')+num(Math.abs(x.acc))+'</b></td></tr>'; }).join('')+
@@ -30662,6 +30666,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     c.querySelectorAll('[data-pv-ex]').forEach(function(x){ x.onclick=function(){ var g=G[x.dataset.pvEx]; if(!g) return; var del=[]; ent(g).forEach(function(e){ if(e.desdeBanco) del.push(e.id); else { e.excluidoPanel=true; e.excluidoFecha=new Date().toISOString(); } }); if(del.length) DATA.diario=DATA.diario.filter(function(e){ return del.indexOf(e.id)<0; }); B.guardar('Sacado del Panel'); refrescar(); }; });
     c.querySelectorAll('[data-pv-inc]').forEach(function(x){ x.onclick=function(){ var e=(DATA.diario||[]).filter(function(z){ return z.id===x.dataset.pvInc; })[0]; if(!e) return; delete e.excluidoPanel; delete e.excluidoFecha; B.guardar('Vuelve a contar en el Panel'); refrescar(); }; });
     c.querySelectorAll('[data-pv-split]').forEach(function(x){ x.onclick=function(){ if(repartir(x.dataset.pvSplit)){ B.log('Repartió en el Panel un recibo pagado en partes, como en el extracto'); B.guardar('Recibo repartido como en el extracto'); refrescar(); } }; });
+    if($('pv-llevar')) $('pv-llevar').onclick=function(){ var cfg=DATA.config||(DATA.config={}), km=S.per.mes, L=cfg.panelBancoMeses=(cfg.panelBancoMeses||[]).filter(function(x){ return x!==km; });
+      if(this.textContent.indexOf('Quitar')<0) L.push(km); B.guardar(this.textContent.indexOf('Quitar')<0?'Mes llevado al Panel financiero':'Mes quitado del Panel financiero'); try{ if(typeof refreshPanelIfOpen==='function') refreshPanelIfOpen(); }catch(e){} refrescar(); };
     if($('pv-addall')) $('pv-addall').onclick=function(){ var L=SMv.filter(function(m){ return !m.pagoId&&!SPv.some(function(x){ return x.pos===m; }); }), Lk=SMv.filter(function(m){ return SPv.some(function(x){ return x.pos===m; }); });
       var ti=r2(L.filter(function(m){ return m.imp>0; }).reduce(function(a,m){ return a+m.imp; },0)), te=r2(L.filter(function(m){ return m.imp<0; }).reduce(function(a,m){ return a-m.imp; },0));
       var tdf=r2(difF.reduce(function(a,o){ return a+r2(Math.abs(o.m.imp)-o.esp); },0)), sobr=SPb.filter(function(x){ return !x.pos; });
@@ -31765,7 +31771,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228172943'; window.LUKA_BUILD=B;
+(function(){ var B='20261228173153'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
