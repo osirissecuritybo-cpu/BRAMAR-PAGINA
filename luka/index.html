@@ -6168,7 +6168,7 @@ function renderKPIs(monthData){
     if (bs) { if (X) { const it = (a, b) => '<span>' + a + ' <b style="color:#fff;font-weight:600;">' + b + '</b></span>';
         bs.innerHTML = '<span style="color:#fff;font-weight:600;">Según el extracto del banco</span>' +
           ((X.garIn || X.garOut) ? it('Ingresos incluyen garantías', fmtMoney(X.garIn)) + it('Gastos incluyen garantías devueltas', fmtMoney(X.garOut)) : '') +
-          (monthData.totalsPanel ? it('Expensas que corresponden a este mes', fmtMoney(monthData.totals.ingresoCobrado || 0)) : '');
+          (monthData.totalsPanel && monthData.totals.ingresoCobrado ? it('Expensas que corresponden a este mes', fmtMoney(monthData.totals.ingresoCobrado || 0)) : '');
         bs.classList.remove('hidden'); bs.style.display = 'flex'; }
       else { bs.classList.add('hidden'); bs.style.display = 'none'; bs.innerHTML = ''; } } } catch (e) {}
   animateMoney(doc.getElementById('kpiIngresos'), ingresos);
@@ -6218,6 +6218,9 @@ function animateMoney(el, target){
 
 /* Rellena el tile "Cobranza de expensas" del hero + la etiqueta del mes. */
 function updateHeroCobranza(monthData, cobrado, esperado){
+  /* mes con extracto: la cobranza son los depósitos clasificados como Expensas en el banco */
+  const XB = monthData && monthData.banco;
+  if (XB) { cobrado = XB.exp || 0; if (!esperado) { try { esperado = (DATA.deptos || []).length * (+((DATA.config || {}).expensaMensual) || 0); } catch (e) {} } }
   const lbl = doc.getElementById('heroMonthLabel');
   if (lbl){ const nm = monthData.monthName || MONTH_NAMES[monthData.monthIdx] || ''; lbl.textContent = ((nm ? nm + ' ' : '') + (monthData.year || '')).trim() || 'Sin dato'; }
   animateMoney(doc.getElementById('heroCobrado'), cobrado);
@@ -6231,10 +6234,11 @@ function updateHeroCobranza(monthData, cobrado, esperado){
                           : pct >= 70   ? 'linear-gradient(90deg, var(--gold), #f0c778)'
                           :               'linear-gradient(90deg, #C0342C, #ff9d7a)';
     }
-    if (sub) sub.textContent = pct.toFixed(0) + '% de lo esperado · faltan ' + fmtMoney(Math.max(0, esperado - cobrado));
+    if (sub) { sub.textContent = pct.toFixed(0) + '% de lo esperado · faltan ' + fmtMoney(Math.max(0, esperado - cobrado));
+      if (XB) { sub.textContent = pct.toFixed(0) + '% de lo esperado · ' + XB.nExp + ' depósito(s) de expensas en el banco'; sub.title = Object.keys(XB.expSub || {}).map(k => k + ': ' + fmtMoney(XB.expSub[k])).join(' · '); } }
   } else {
     if (bar){ bar.style.width = cobrado > 0 ? '100%' : '0%'; bar.style.background = 'linear-gradient(90deg, var(--gold), #f0c778)'; }
-    if (sub) sub.textContent = cobrado > 0 ? 'Sin monto esperado de referencia' : 'Sin datos de expensas este mes';
+    if (sub) sub.textContent = cobrado > 0 ? 'Sin monto esperado de referencia' : (XB ? 'Ningún depósito del banco está clasificado como Expensas' : 'Sin datos de expensas este mes');
   }
 }
 
@@ -8049,16 +8053,16 @@ function panelBancoMes() {
   const esGar = m => { const ct = m.cat || (m.sug && m.sug.cat) || '', sb = m.sub || (m.sug && m.sug.sub) || ''; return ct === 'Garantías' || (ct === 'Devoluciones' && /garant/i.test(sb + ' ' + (m.concepto || ''))) || (!ct && /devoluci[oó]n de garant/i.test((m.concepto || '') + ' ' + (m.glosa || ''))); };
   const ult = k => { const y = +k.slice(0, 4), mo = +k.slice(5, 7); return k + '-' + String(new Date(y, mo, 0).getDate()).padStart(2, '0'); };
   const R = {}, ctas = {}, RS = {}; (DATA.reservasSociales || []).forEach(r => { if (r && r.id) RS[r.id] = r; });
-  b.movs.forEach(m => { if (!m || m.anulado || !m.fecha) return; const k = String(m.fecha).slice(0, 7); const X = R[k] || (R[k] = { ing: 0, egr: 0, garIn: 0, garOut: 0, nGarIn: 0, nGarOut: 0, n: 0 }); (ctas[k] = ctas[k] || {})[m.cuenta || ''] = 1;
+  b.movs.forEach(m => { if (!m || m.anulado || !m.fecha) return; const k = String(m.fecha).slice(0, 7); const X = R[k] || (R[k] = { ing: 0, egr: 0, garIn: 0, garOut: 0, nGarIn: 0, nGarOut: 0, n: 0, exp: 0, nExp: 0, expSub: {} }); (ctas[k] = ctas[k] || {})[m.cuenta || ''] = 1;
     if (esInt(m)) return; const v = +m.imp || 0; X.n++;
     if (esGar(m)) { if (v > 0) { X.garIn += v; X.nGarIn++; } else { X.garOut -= v; X.nGarOut++; } return; }
     /* depósito de una reserva que trae alquiler + garantía juntos: la garantía va aparte */
     if (v > 0 && m.ref && /^r:/.test(m.ref)) { const rv = RS[m.ref.slice(2)], g = rv ? +((rv.pago && rv.pago.garantia != null) ? rv.pago.garantia : rv.garantia) || 0 : 0;
       if (g > 0 && v - g > -0.004) { const tot = rv.pago && rv.pago.total ? +rv.pago.total : 0; if (!tot || Math.abs(tot - v) < 0.01 || Math.abs(v - g) < 0.01) { X.garIn += g; X.nGarIn++; X.ing += v - g; return; } } }
-    if (v > 0) X.ing += v; else X.egr -= v; });
+    if (v > 0) { X.ing += v; if (/^expensas/i.test(m.cat || '')) { X.exp += v; X.nExp++; const sb = m.sub || 'Expensas'; X.expSub[sb] = Math.round(((X.expSub[sb] || 0) + v) * 100) / 100; } } else X.egr -= v; });
   Object.keys(R).forEach(k => { const X = R[k], f0 = k + '-01', f1 = ult(k);
     X.parcial = Object.keys(ctas[k]).some(c => !(b.extractos || []).some(e => (e.cuenta || '') === c && String(e.desde || '') <= f0 && String(e.hasta || '') >= f1));
-    ['ing', 'egr', 'garIn', 'garOut'].forEach(z => { X[z] = Math.round(X[z] * 100) / 100; }); });
+    ['ing', 'egr', 'garIn', 'garOut', 'exp'].forEach(z => { X[z] = Math.round(X[z] * 100) / 100; }); });
   return R;
 }
 function panelDataMerged() {
@@ -31803,7 +31807,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228175041'; window.LUKA_BUILD=B;
+(function(){ var B='20261228175912'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
