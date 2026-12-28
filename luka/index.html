@@ -3518,7 +3518,7 @@ img,video{max-width:100%;height:auto}
             </div>
             <div class="spark-box" style="width:78px;"><canvas id="sparkIngresos"></canvas></div>
           </div>
-          <p class="pf-tile-label mt-3">Ingresos del mes</p>
+          <p id="lblIngresos" class="pf-tile-label mt-3">Ingresos del mes</p>
           <p id="kpiIngresos" class="pf-tile-value">Sin dato</p>
           <span id="deltaIngresos" class="delta-badge mt-2"></span>
         </div>
@@ -3531,7 +3531,7 @@ img,video{max-width:100%;height:auto}
             </div>
             <div class="spark-box" style="width:78px;"><canvas id="sparkGastos"></canvas></div>
           </div>
-          <p class="pf-tile-label mt-3">Gastos del mes</p>
+          <p id="lblGastos" class="pf-tile-label mt-3">Gastos del mes</p>
           <p id="kpiGastos" class="pf-tile-value">Sin dato</p>
           <span id="deltaGastos" class="delta-badge mt-2"></span>
         </div>
@@ -3549,7 +3549,7 @@ img,video{max-width:100%;height:auto}
               </svg>
             </div>
           </div>
-          <p class="pf-tile-label mt-3">Ganancia neta</p>
+          <p id="lblGanancia" class="pf-tile-label mt-3">Ganancia neta</p>
           <p id="kpiGanancia" class="pf-tile-value">Sin dato</p>
           <span id="deltaGanancia" class="delta-badge mt-2"></span>
         </div>
@@ -3761,6 +3761,7 @@ img,video{max-width:100%;height:auto}
           <tbody id="tableBody"></tbody>
         </table>
       </div>
+      <div id="gastosBancoNota" class="hidden mt-3 pt-3 border-t text-xs" style="border-color:var(--border);color:var(--ink-soft);"></div>
 
       <!-- Category editor panel (hidden by default, se abre desde "Editar categorías" arriba) -->
       <section id="categoryPanel" class="mt-3 rounded-xl border p-3.5 hidden animate-in" style="border-color:var(--border); background: var(--bg-soft);">
@@ -6154,6 +6155,15 @@ function renderKPIs(monthData){
   const ingresos = monthData.totals.totalIngresos;
   const ganancia = ingresos - gastos;
 
+  try { const X = monthData.banco, L = (i, a, b) => { const e = doc.getElementById(i); if (e) e.textContent = X ? a : b; };
+    L('lblIngresos', 'Créditos del mes', 'Ingresos del mes'); L('lblGastos', 'Débitos del mes', 'Gastos del mes'); L('lblGanancia', 'Resultado del mes', 'Ganancia neta');
+    const gn = doc.getElementById('gastosBancoNota');
+    if (gn) { if (X && (X.garOut || X.garIn)) { const fl = (a, b, n) => '<div class="flex items-center justify-between gap-2 py-1"><span>' + a + (n ? ' <span style="color:var(--ink-faint);">· ' + n + '</span>' : '') + '</span><span class="font-mono">' + b + '</span></div>';
+        gn.innerHTML = '<p class="font-semibold mb-1" style="color:var(--ink);">Garantías de áreas sociales <span style="font-weight:400;color:var(--ink-faint);">· entran y salen de la cuenta, no son ingreso ni gasto del condominio</span></p>' +
+          fl('Devueltas (incluidas en los débitos del mes)', fmtMoney(X.garOut), X.nGarOut ? X.nGarOut + ' devolución(es)' : '') + fl('Recibidas (incluidas en los créditos del mes)', fmtMoney(X.garIn), X.nGarIn ? X.nGarIn + ' garantía(s)' : '') +
+          fl('<b>Gasto real del mes, sin garantías</b>', '<b>' + fmtMoney(Math.round((X.egr) * 100) / 100) + '</b>') + fl('<b>Ingreso real del mes, sin garantías</b>', '<b>' + fmtMoney(Math.round((X.ing) * 100) / 100) + '</b>');
+        gn.classList.remove('hidden'); } else { gn.classList.add('hidden'); gn.innerHTML = ''; } }
+  } catch (e) {}
   try { const bs = doc.getElementById('bancoStrip'), X = monthData.banco;
     if (bs) { if (X) { const it = (a, b) => '<span>' + a + ' <b style="color:#fff;font-weight:600;">' + b + '</b></span>';
         bs.innerHTML = '<span style="color:#fff;font-weight:600;">Según el extracto del banco</span>' +
@@ -31771,7 +31781,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228173153'; window.LUKA_BUILD=B;
+(function(){ var B='20261228173535'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
