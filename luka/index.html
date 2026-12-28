@@ -28934,7 +28934,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       ['Electricidad e iluminación',['Focos y luminarias','Instalaciones eléctricas','Materiales eléctricos','Mantenimiento eléctrico']],
       ['Instalaciones y obras',['Instalaciones sanitarias','Albañilería','Pintura','Carpintería y cerrajería','Refacciones']],
       ['Materiales y equipos',['Materiales de construcción','Herramientas','Artículos de limpieza','Equipamiento']],
-      ['Seguridad',['Sistemas de seguridad y CCTV','Instalación de equipos CCTV']],
+      ['Seguridad',['Sistemas de seguridad y CCTV','Instalación de equipos CCTV','Extintores y seguridad contra incendios']],
       ['Transporte',['Transporte','Combustible']],
       ['Gastos administrativos',['Gastos administrativos']],
       ['Gastos bancarios',['Comisiones bancarias','Impuestos bancarios']],
@@ -28945,7 +28945,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   };
   var CENTROS_BASE=['Administración general','Servicios básicos','Seguridad','Limpieza','Ascensores','Bombas y tanques','Cámaras CCTV','Iluminación','Refacciones','Piscina','Jardinería','Áreas sociales','Mantenimiento general'];
   /* reglas base: palabra clave + sentido del movimiento. Confianza moderada: siempre se confirman. */
-  var RB_VER='8';
+  var RB_VER='9';
   var R_BASE=[
     ['Expensas','ingreso','expensa|expensas|exp\\.|expens','Expensas','Expensas mensuales','',80],
     ['Recuperación de deuda','ingreso','deuda|mora|atrasad','Expensas','Recuperación de deudas','',65],
@@ -28988,6 +28988,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     ['Gastos de oficina','egreso','articulos (para )?(la )?administracion|oficina|papeleria|utiles de escritorio|fotocopia|impresion','Gastos administrativos','Gastos administrativos','Administración general',65],
     ['Materiales','egreso','material|cemento|ferreteria|arena|ladrillo|ceramica','Materiales y equipos','Materiales de construcción','Refacciones',60],
     ['Herramientas','egreso','herramienta','Materiales y equipos','Herramientas','Mantenimiento general',65],
+    ['Extintores','egreso','extintor|extinguidor|contra incendio|incendio|serviplus','Seguridad','Extintores y seguridad contra incendios','Mantenimiento general',85],
+    ['Mantenimiento','egreso','mantenimiento|mantencion|reparacion','Mantenimiento','Mantenimiento general','Mantenimiento general',55],
     ['Instalación CCTV','egreso','instalacion.*(camara|cctv|dvr|nvr)|(camara|cctv|dvr|nvr).*instalacion','Seguridad','Instalación de equipos CCTV','Cámaras CCTV',80],
     ['CCTV','egreso','camara|cctv|dvr|nvr','Seguridad','Sistemas de seguridad y CCTV','Cámaras CCTV',70],
     ['Combustible','egreso','combustible|gasolina|diesel','Transporte','Combustible','',75],
@@ -29016,6 +29018,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       [['ingreso',['Traspaso entre cuentas propias']],['egreso',['Traspaso entre cuentas propias']]].forEach(function(t){ var L=b.cats[t[0]]||(b.cats[t[0]]=[]); if(!L.some(function(x){ return x.n==='Movimientos internos'; })) L.push({n:'Movimientos internos',subs:t[1].slice()}); });
       b.catsVer=4; }
     if((b.catsVer||1)<5){ var Le=b.cats.egreso||(b.cats.egreso=[]); if(!Le.some(function(x){ return x.n==='Caja chica'; })){ var io=Le.map(function(x){ return x.n; }).indexOf('Otros egresos'); Le.splice(io<0?Le.length:io,0,{n:'Caja chica',subs:['Reposición de caja chica']}); } b.catsVer=5; }
+    if((b.catsVer||1)<6){ var Lg=b.cats.egreso||(b.cats.egreso=[]), sg=Lg.filter(function(x){ return x.n==='Seguridad'; })[0]; if(!sg){ sg={n:'Seguridad',subs:[]}; Lg.push(sg); } if(sg.subs.indexOf('Extintores y seguridad contra incendios')<0) sg.subs.push('Extintores y seguridad contra incendios'); b.catsVer=6; }
     /* listas que usan las migraciones de abajo (datos restaurados o incompletos no deben trabar el módulo) */
     if(!Array.isArray(b.centros)) b.centros=CENTROS_BASE.slice(); if(!Array.isArray(b.reglas)) b.reglas=[]; if(!Array.isArray(b.log)) b.log=[];
     if(!b.centroVer&&b.movs.length){ b.centroVer=1; var nC=0; b.movs.forEach(function(m){ if(m.cat&&!m.centro){ var c=B.centroDe(m.tipo,m.cat,m.sub); if(c){ m.centro=c; if(m.estado==='clasificado') B.histo(m,'Centro de costo asignado según la categoría: '+c); nC++; } } }); }
@@ -29036,7 +29039,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       b.reglas=b.reglas.filter(function(r){ return r.origen!=='base'||r.editada; });
       R_BASE.forEach(function(x){ var v=viejas[x[0]]; if(v&&v.editada) return;
         b.reglas.push({id:'rb_'+norm(x[0]).replace(/[^a-z0-9]+/g,'_'),nombre:x[0],origen:'base',activa:v?v.activa!==false:true,prio:50,tipo:x[1],todas:true,conds:[{campo:'concepto',op:'regex',v:x[2]}],set:{cat:x[3],sub:x[4],centro:x[5],proyecto:'',concepto:''},conf:x[6],usos:v&&v.usos?v.usos:[]}); });
-      b.reglasVer=RB_VER; }
+      b.reglasVer=RB_VER; (b.movs||[]).forEach(function(m){ if(m.estado!=='clasificado'&&m.estado!=='verificado') delete m.sug; }); }
     /* pago de tarjeta = compra de una tarjeta de acceso (las del ascensor): Otros ingresos, con la subcategoría de tarjetas que use el edificio */
     if(!b.tarjVer){ var oi=(b.cats.ingreso||[]).filter(function(c){ return c.n==='Otros ingresos'; })[0]; if(!oi){ oi={n:'Otros ingresos',subs:['Otros ingresos']}; (b.cats.ingreso=b.cats.ingreso||[]).push(oi); }
       var subT=oi.subs.filter(function(x){ return /tarjet|target/i.test(x); })[0]; if(!subT){ subT='Tarjetas de acceso'; oi.subs.push(subT); }
@@ -29502,7 +29505,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     /* reporte diario */
     var Dg=B.diarioLibre().filter(function(e){ if(us['d:'+e.id]) return false; if(e.tipo!==m.tipo) return false; if(Math.abs(+e.monto-imp)>0.01) return false; var df=dias(m.fecha,fechaDe(e.fecha)); return df>=-3&&df<=5; });
     if(Dg.length>1){ var mismo=Dg.filter(function(e){ return fechaDe(e.fecha)===m.fecha; }); if(mismo.length===1) Dg=mismo; }
-    if(Dg.length===1){ var e=Dg[0], rr=B.reglaDeTexto(e.motivo||'',m.tipo,m.imp);
+    if(Dg.length===1){ var e=Dg[0], rr=B.reglaDeTexto(e.motivo||'',m.tipo,m.imp)||B.reglaDeTexto([e.motivo,m.glosa,m.desc].join(' '),m.tipo,m.imp);
       return {src:'diario',ref:'d:'+e.id,auto:!!rr,conf:rr?90:70,cat:rr?rr.set.cat:'',sub:rr?rr.set.sub:'',centro:rr?(rr.set.centro||''):'',concepto:(e.motivo||'').replace(/\s+/g,' ').trim(),comprobante:'Reporte diario '+fCorta(fechaDe(e.fecha)),
         expl:'Anotado en el reporte diario de LUKA el '+fCorta(fechaDe(e.fecha))+': «'+(e.motivo||'')+'» por '+num(e.monto)+(rr?'':' (falta la categoría)')}; }
     /* reservas de áreas sociales (ingreso): alquiler, con o sin garantía y extras */
@@ -31831,7 +31834,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228182457'; window.LUKA_BUILD=B;
+(function(){ var B='20261228183210'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
