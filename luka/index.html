@@ -6168,7 +6168,7 @@ function renderKPIs(monthData){
     if (bs) { if (X) { const it = (a, b) => '<span>' + a + ' <b style="color:#fff;font-weight:600;">' + b + '</b></span>';
         bs.innerHTML = '<span style="color:#fff;font-weight:600;">Según el extracto del banco</span>' +
           ((X.garIn || X.garOut) ? it('Ingresos incluyen garantías', fmtMoney(X.garIn)) + it('Gastos incluyen garantías devueltas', fmtMoney(X.garOut)) : '') +
-          (monthData.totalsPanel && monthData.totals.ingresoCobrado ? it('Expensas que corresponden a este mes', fmtMoney(monthData.totals.ingresoCobrado || 0)) : '');
+          (monthData.totalsPanel && monthData.totalsPanel.ingresoCobrado ? it('Expensas que corresponden a este mes, por recibos', fmtMoney(monthData.totalsPanel.ingresoCobrado || 0)) : '');
         bs.classList.remove('hidden'); bs.style.display = 'flex'; }
       else { bs.classList.add('hidden'); bs.style.display = 'none'; bs.innerHTML = ''; } } } catch (e) {}
   animateMoney(doc.getElementById('kpiIngresos'), ingresos);
@@ -8053,13 +8053,19 @@ function panelBancoMes() {
   const esGar = m => { const ct = m.cat || (m.sug && m.sug.cat) || '', sb = m.sub || (m.sug && m.sug.sub) || ''; return ct === 'Garantías' || (ct === 'Devoluciones' && /garant/i.test(sb + ' ' + (m.concepto || ''))) || (!ct && /devoluci[oó]n de garant/i.test((m.concepto || '') + ' ' + (m.glosa || ''))); };
   const ult = k => { const y = +k.slice(0, 4), mo = +k.slice(5, 7); return k + '-' + String(new Date(y, mo, 0).getDate()).padStart(2, '0'); };
   const R = {}, ctas = {}, RS = {}; (DATA.reservasSociales || []).forEach(r => { if (r && r.id) RS[r.id] = r; });
-  b.movs.forEach(m => { if (!m || m.anulado || !m.fecha) return; const k = String(m.fecha).slice(0, 7); const X = R[k] || (R[k] = { ing: 0, egr: 0, garIn: 0, garOut: 0, nGarIn: 0, nGarOut: 0, n: 0, exp: 0, nExp: 0, expSub: {} }); (ctas[k] = ctas[k] || {})[m.cuenta || ''] = 1;
+  b.movs.forEach(m => { if (!m || m.anulado || !m.fecha) return; const k = String(m.fecha).slice(0, 7); const X = R[k] || (R[k] = { ing: 0, egr: 0, garIn: 0, garOut: 0, nGarIn: 0, nGarOut: 0, n: 0, exp: 0, nExp: 0, expSub: {}, LE: [], LV: [], LG: [] });
+    const nom = (t) => String(m.concepto || (m.sug && m.sug.concepto) || (window.lkBanco && window.lkBanco.titulo ? window.lkBanco.titulo(m.glosa || m.desc || '') : (m.glosa || m.desc || '')) || t).trim() || t; (ctas[k] = ctas[k] || {})[m.cuenta || ''] = 1;
     if (esInt(m)) return; const v = +m.imp || 0; X.n++;
-    if (esGar(m)) { if (v > 0) { X.garIn += v; X.nGarIn++; } else { X.garOut -= v; X.nGarOut++; } return; }
+    if (esGar(m)) { if (v > 0) { X.garIn += v; X.nGarIn++; X.LV.push({ concepto: /garant/i.test(nom('')) ? nom('Garantía recibida') : 'Garantía recibida · ' + nom('Garantía'), monto: v, desdeBanco: m.id, categoria: 'garantia' }); } else { X.garOut -= v; X.nGarOut++; X.LG.push({ concepto: /garant/i.test(nom('')) ? nom('Devolución de garantía') : 'Devolución de garantía · ' + nom('Garantía'), monto: -v, categoriaGuess: 'Garantías', desdeBanco: m.id }); } return; }
     /* depósito de una reserva que trae alquiler + garantía juntos: la garantía va aparte */
     if (v > 0 && m.ref && /^r:/.test(m.ref)) { const rv = RS[m.ref.slice(2)], g = rv ? +((rv.pago && rv.pago.garantia != null) ? rv.pago.garantia : rv.garantia) || 0 : 0;
-      if (g > 0 && v - g > -0.004) { const tot = rv.pago && rv.pago.total ? +rv.pago.total : 0; if (!tot || Math.abs(tot - v) < 0.01 || Math.abs(v - g) < 0.01) { X.garIn += g; X.nGarIn++; X.ing += v - g; return; } } }
-    if (v > 0) { X.ing += v; if (/^expensas/i.test(m.cat || '')) { X.exp += v; X.nExp++; const sb = m.sub || 'Expensas'; X.expSub[sb] = Math.round(((X.expSub[sb] || 0) + v) * 100) / 100; } } else X.egr -= v; });
+      if (g > 0 && v - g > -0.004) { const tot = rv.pago && rv.pago.total ? +rv.pago.total : 0; if (!tot || Math.abs(tot - v) < 0.01 || Math.abs(v - g) < 0.01) { X.garIn += g; X.nGarIn++; X.ing += v - g;
+        if (v - g > 0.004) X.LV.push({ concepto: 'Alquiler ' + (rv.areaNombre || 'área social') + (rv.depto ? ' · Depto ' + rv.depto : ''), monto: Math.round((v - g) * 100) / 100, desdeBanco: m.id, reservaId: rv.id });
+        X.LV.push({ concepto: 'Garantía recibida · ' + (rv.areaNombre || 'área social') + (rv.depto ? ' · Depto ' + rv.depto : ''), monto: g, desdeBanco: m.id, categoria: 'garantia' }); return; } } }
+    if (v > 0) { X.ing += v; if (/^expensas/i.test(m.cat || '')) { X.exp += v; X.nExp++; const sb = m.sub || 'Expensas'; X.expSub[sb] = Math.round(((X.expSub[sb] || 0) + v) * 100) / 100;
+        X.LE.push({ concepto: nom('Expensas'), monto: v, categoria: /atrasad/i.test(sb) ? 'morosidad' : /adelant/i.test(sb) ? 'adelantado' : 'actual', desdeBanco: m.id }); }
+      else X.LV.push({ concepto: nom(m.cat || 'Ingreso'), monto: v, desdeBanco: m.id, categoria: m.cat || '', reservaId: (m.ref && /^r:/.test(m.ref)) ? m.ref.slice(2) : '' }); }
+    else { X.egr -= v; const c = nom(m.cat || 'Gasto'); let cg = 'Mantenimiento'; try { cg = categoriaGasto(c + ' ' + (m.cat || '') + ' ' + (m.sub || '')); } catch (e) {} X.LG.push({ concepto: c, monto: -v, categoriaGuess: cg, bancoCat: (m.cat || '') + (m.sub ? ' · ' + m.sub : ''), desdeBanco: m.id }); } });
   Object.keys(R).forEach(k => { const X = R[k], f0 = k + '-01', f1 = ult(k);
     X.parcial = Object.keys(ctas[k]).some(c => !(b.extractos || []).some(e => (e.cuenta || '') === c && String(e.desde || '') <= f0 && String(e.hasta || '') >= f1));
     ['ing', 'egr', 'garIn', 'garOut', 'exp'].forEach(z => { X[z] = Math.round(X[z] * 100) / 100; }); });
@@ -8077,6 +8083,12 @@ function panelDataMerged() {
     { const o = {}; Object.keys(d.months).sort().forEach(k => { o[k] = d.months[k]; }); d.months = o; }
     Object.keys(d.months || {}).forEach(k => { const X = R[k]; if (!X || X.parcial || !X.n) return; const M = d.months[k], T = M.totals || (M.totals = {});
       M.totalsPanel = Object.assign({}, T); M.banco = X;
+      /* el detalle también sale del extracto: cada línea es un movimiento de la cuenta */
+      M.itemsPanel = M.items; M.items = X.LG.map(x => Object.assign({}, x)); M.ingresosExpensaItems = X.LE.map(x => Object.assign({}, x)); M.ingresosVariosItems = X.LV.map(x => Object.assign({}, x)); M.ingresosAscensorItems = [];
+      const sm = (L, f) => Math.round(L.reduce((a, x) => a + (f ? (f(x) ? x.monto : 0) : x.monto), 0) * 100) / 100;
+      T.ingresoCobrado = sm(X.LE); T.ingresoMesActual = sm(X.LE, x => x.categoria === 'actual'); T.ingresoMorosidad = sm(X.LE, x => x.categoria === 'morosidad'); T.ingresoAdelantado = sm(X.LE, x => x.categoria === 'adelantado');
+      T.ingresosExtra = sm(X.LV); T.ingresoAscensor = 0; T.gastosFijos = sm(X.LG, x => x.categoriaGuess === 'Fijos'); T.gastosMantenimiento = Math.round((sm(X.LG) - T.gastosFijos) * 100) / 100;
+      if (!T.ingresoEsperado) { try { T.ingresoEsperado = (DATA.deptos || []).length * (+((DATA.config || {}).expensaMensual) || 0); } catch (e) {} }
       T.totalIngresos = Math.round((X.ing + X.garIn) * 100) / 100; T.totalEgresos = Math.round((X.egr + X.garOut) * 100) / 100; T.ganancia = Math.round((T.totalIngresos - T.totalEgresos) * 100) / 100; }); } } catch (e) {}
   return d;
 }
@@ -23848,8 +23860,8 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
     w.innerHTML='<div class="f41-top"><span class="f41-tag">'+esc(d.bloque?String(d.bloque).replace(/^bloque\s+/i,'Bloque '):'Departamento')+'</span>'+
       '<div class="f41-dep"><b>'+esc(d.depto)+'</b></div>'+
       '<div class="f41-tot'+(total>0.004?'':' cero')+'"><small>Deuda</small><b>'+m(total)+'</b></div><div class="f41-acts"></div></div>'+
-      '<div class="f41-tabs" role="tablist"><button type="button" data-t="deuda">Deuda</button><button type="button" data-t="pagos">Pagos</button><button type="button" data-t="ajustes">Ajustes</button></div>'+
-      '<div class="f41-pan" data-p="deuda"></div><div class="f41-pan" data-p="pagos" hidden></div><div class="f41-pan" data-p="ajustes" hidden></div>';
+      '<div class="f41-tabs" role="tablist"><button type="button" data-t="deuda">Deuda</button><button type="button" data-t="pagos">Pagos</button><button type="button" data-t="cotejo">Cotejo</button><button type="button" data-t="ajustes">Ajustes</button></div>'+
+      '<div class="f41-pan" data-p="deuda"></div><div class="f41-pan" data-p="pagos" hidden></div><div class="f41-pan" data-p="cotejo" hidden></div><div class="f41-pan" data-p="ajustes" hidden></div>';
     mc.appendChild(w);
     var pill=mc.querySelector(':scope > .status-pill'); if(pill&&total>0.004) w.querySelector('.f41-dep').appendChild(pill);
     // acciones
@@ -23875,6 +23887,8 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
     if(!rows.length) pp.innerHTML='<div class="f41-vacio">Sin pagos registrados</div>';
     w.querySelector('[data-t=pagos]').innerHTML='Pagos'+(rows.length?' <i>'+rows.length+'</i>':'');
     if(meses.length||(+d.ascensor_debt||0)>0||(+d.cargos_debt||0)>0){ var nd=meses.length+((d.cargos_extra||[]).length)+((+d.ascensor_debt||0)>0?1:0); w.querySelector('[data-t=deuda]').innerHTML='Deuda <i>'+nd+'</i>'; }
+    // COTEJO: recibo de LUKA, depósito del banco y recibo físico, uno al lado del otro
+    try{ var pc=w.querySelector('[data-p=cotejo]'); if(pc&&window.lukaCotejo){ var nc=window.lukaCotejo(d,pc); if(nc&&nc.pend) w.querySelector('[data-t=cotejo]').innerHTML='Cotejo <i>'+nc.pend+'</i>'; } }catch(e){ try{ console.error('cotejo',e); }catch(_){} }
     // AJUSTES
     var pa=w.querySelector('[data-p=ajustes]');
     var dt=$('deuda-manual-total'), dc=$('deuda-manual-cuota'), ap=$('btn-aplicar-deuda-manual');
@@ -31807,7 +31821,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228175912'; window.LUKA_BUILD=B;
+(function(){ var B='20261228180447'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
@@ -32135,4 +32149,40 @@ button.lkrp-b:hover{border-color:#1E4E86}
 })();
 </script>
 
+<script>
+/* Cotejo por depto: cada recibo de LUKA con su depósito del banco y la marca de que se revisó contra el recibo físico (p.cotejo).
+   Los depósitos del banco de este depto que no tienen recibo aparecen también, para registrarlos. */
+(function(){
+  var css=document.createElement('style'); css.textContent='.ct-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#5B6B7F;margin:2px 0 10px}.ct-h b{color:#0B2440}.ct-r{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-bottom:1px solid #EEF2F7;font-size:13px;color:#0B2440}.ct-r .f{color:#5B6B7F;font-size:12px}.ct-r .c{min-width:0}.ct-r .c small{display:block;color:#7A8899;font-size:11.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ct-r .c .x{color:#B42318}.ct-b{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid #C9D4E5;background:#fff;color:#0B2440;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}.ct-b.ok{background:#EAF0FD;border-color:#1F4FD1;color:#1F4FD1}.ct-b.reg{background:#1F4FD1;border-color:#1F4FD1;color:#fff}.ct-mas{width:100%;min-height:40px;margin-top:8px;border:0;background:none;color:#1F4FD1;font:inherit;font-weight:600;cursor:pointer}.ct-n{font-size:12px;color:#7A8899;margin-top:10px;line-height:1.5}.ct-r.oc{display:none}.ct-all .ct-r.oc{display:grid}';
+  document.head.appendChild(css);
+  var esc=function(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  var bs=function(n){ try{ return fmtMoney(n); }catch(e){ return 'Bs '+(+n||0).toFixed(2); } };
+  var fc=function(f){ f=String(f||''); return f.length>=10?f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(2,4):f; };
+  var quien=function(){ try{ return (window.lkBanco&&window.lkBanco.quien&&window.lkBanco.quien())||''; }catch(e){ return ''; } };
+  window.lukaCotejo=function(d,box){ var B=window.lkBanco, P=(d.pagos_registrados||[]).filter(function(p){ return !p._anulado&&!p.anulado; }), R=[];
+    P.forEach(function(p){ var dep=[]; try{ dep=B&&B.depositosDeRecibo?B.depositosDeRecibo(p.id):[]; }catch(e){}
+      var bk=dep.reduce(function(a,m){ return a+Math.abs(+m.imp||0); },0), ef=/efectivo/i.test(p.metodo||''), hist=!!p.historico;
+      var nota=dep.length?('Banco '+dep.map(function(m){ return fc(m.fecha)+' '+bs(Math.abs(m.imp)); }).join(' + ')):(hist?'Recibo físico anterior al sistema':ef?'Efectivo, todavía sin depósito enlazado':'No está enlazado a un depósito del banco');
+      var difB=dep.length&&Math.abs(bk-(+p.monto||0))>=0.01 && !(dep.some(function(m){ return String(m.pagoId).split(',').length>1; }));
+      R.push({f:p.fecha||'',t:'r',p:p,tit:'Recibo '+(p.recibo_no||'s/n')+' · '+bs(p.monto),nota:nota,mal:(!dep.length&&!ef&&!hist)||difB,difB:difB}); });
+    var SR=[]; try{ SR=B&&B.depositosSinRecibo?B.depositosSinRecibo(d.depto):[]; }catch(e){}
+    SR.forEach(function(o){ R.push({f:o.m.fecha,t:'b',m:o.m,tit:'Depósito '+bs(Math.abs(o.m.imp))+' sin recibo',nota:(o.m.contra?o.m.contra+' · ':'')+o.por,mal:true}); });
+    R.sort(function(a,b){ return a.f<b.f?1:-1; });
+    var nR=R.filter(function(x){ return x.t==='r'; }).length, nC=R.filter(function(x){ return x.t==='r'&&x.p.cotejo; }).length, nB=SR.length, VIS=15;
+    if(!R.length){ box.innerHTML='<div class="f41-vacio">Sin recibos ni depósitos</div>'; return {pend:0}; }
+    box.innerHTML='<div class="ct-h"><span>Recibo físico revisado: <b>'+nC+' de '+nR+'</b></span>'+(nB?'<span><b>'+nB+'</b> depósito(s) del banco sin recibo</span>':'')+'</div><div class="ct-l">'+
+      R.map(function(x,i){ var bt=x.t==='b'?'<button type="button" class="ct-b reg" data-ct-reg="'+esc(x.m.id)+'">Registrar</button>':'<button type="button" class="ct-b'+(x.p.cotejo?' ok':'')+'" data-ct-p="'+esc(x.p.id)+'" title="'+(x.p.cotejo?esc('Revisado el '+fc(x.p.cotejo.f)+(x.p.cotejo.u?' por '+x.p.cotejo.u:'')+'. Toque para quitar la marca.'):'Marque cuando tenga el recibo físico delante y coincida')+'">'+(x.p.cotejo?'Físico revisado':'Revisar físico')+'</button>';
+        return '<div class="ct-r'+(i>=VIS?' oc':'')+'"><span class="f">'+fc(x.f)+'</span><span class="c">'+esc(x.tit)+'<small class="'+(x.mal?'x':'')+'">'+esc(x.nota)+(x.difB?' · no coincide con el recibo':'')+'</small></span>'+bt+'</div>'; }).join('')+'</div>'+
+      (R.length>VIS?'<button type="button" class="ct-mas">Ver '+(R.length-VIS)+' más</button>':'')+
+      '<p class="ct-n">Cuadra cuando el recibo de LUKA tiene su depósito del banco (o es efectivo) y el recibo físico coincide. En rojo: lo que falta.</p>';
+    var mas=box.querySelector('.ct-mas'); if(mas) mas.onclick=function(){ box.querySelector('.ct-l').classList.add('ct-all'); mas.remove(); };
+    box.querySelectorAll('[data-ct-p]').forEach(function(b){ b.onclick=function(){ var p=P.filter(function(z){ return z.id===b.dataset.ctP; })[0]; if(!p) return;
+      if(p.cotejo) delete p.cotejo; else p.cotejo={f:new Date().toISOString().slice(0,10),u:quien()};
+      try{ saveDataLocal(); }catch(e){} try{ if(typeof autosaveIfLinked==='function') autosaveIfLinked(); }catch(e){}
+      var y=box.scrollTop; window.lukaCotejo(d,box); box.scrollTop=y; }; });
+    box.querySelectorAll('[data-ct-reg]').forEach(function(b){ b.onclick=function(){ var m=B&&B.mov&&B.mov(b.dataset.ctReg); if(!m) return; try{ closeModal(); }catch(e){} var k=(B.deptos().find(function(x){ return String(x.depto)===String(d.depto); })||{}).k||d.depto; B.registrarPago(m,k); }; });
+    return {pend:nB+R.filter(function(x){ return x.t==='r'&&x.mal; }).length};
+  };
+})();
+</script>
 </body></html>
