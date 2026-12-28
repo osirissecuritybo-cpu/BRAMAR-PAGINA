@@ -6414,15 +6414,36 @@ function renderIngresosBreakdown(monthData){
           <span class="truncate" style="color:${sub ? 'var(--ink-faint)' : 'var(--ink-soft)'};${sub ? '' : 'font-weight:600;'}">${t}</span>
           <span class="font-mono ${sub ? '' : 'font-semibold'} flex-shrink-0" style="color:var(--ink);">${fmtMoney(m)}</span>
         </div>`;
+  /* alquileres fijos del edificio (cajero automático, pantallas del ascensor, salón alquilado por mes): por el nombre o por la categoría «Alquileres» del banco */
+  const movCat = id => { try { const m = ((DATA.banco && DATA.banco.movs) || []).find(x => x.id === id); return m ? (m.cat || (m.sug && m.sug.cat) || '') : ''; } catch (e) { return ''; } };
+  const esFijo = it => { const c = String(it.concepto || ''); if (it.reservaId) return false;
+    return /cajero|\batm\b|pantalla|publicidad|alquiler\s+(fijo|mensual)|local\s+comercial|sal[oó]n\s+(fijo|comercial|mensual)/i.test(c) || (it.desdeBanco && movCat(it.desdeBanco) === 'Alquileres'); };
+  const esAlq = it => !esFijo(it) && (!!it.reservaId || /^alquiler\b|área social|area social|churrasquera|salón|salon|silla|mesa|mantel|vajilla/i.test(String(it.concepto || '')));
+  const anioDe = (fn) => { try { const k = monthData.key || ((monthData.year || '') + '-' + String((monthData.monthIdx || 0) + 1).padStart(2, '0')); let a = 0; const PD = panelDataMerged();
+    Object.keys(PD.months || {}).forEach(mk => { if (mk.slice(0, 4) !== k.slice(0, 4) || mk > k) return; ((PD.months[mk].ingresosVariosItems) || []).forEach(it => { if (fn(it)) a += +it.monto || 0; }); });
+    return a > 0.004 ? '<div class="flex items-center justify-between gap-2" style="font-size:11px;color:var(--ink-faint);padding-left:12px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--border);"><span>En lo que va de ' + k.slice(0, 4) + '</span><span class="font-mono">' + fmtMoney(a) + '</span></div>' : ''; } catch (e) { return ''; } };
+  /* separa lo que es el área en sí de sillas, mesas y otros extras de la reserva; y suma el año */
+  const resumenAlq = (tAlq) => { try {
+    const k = monthData.key || ((monthData.year || '') + '-' + String((monthData.monthIdx || 0) + 1).padStart(2, '0'));
+    const R = {}; ((typeof DATA !== 'undefined' && DATA.reservasSociales) || []).forEach(r => { R[r.id] = r; });
+    const vistos = {}; let ext = 0;
+    ((typeof DATA !== 'undefined' && DATA.diario) || []).forEach(e => { if (!e || !e.reservaId || e.excluidoPanel || e.hist || vistos[e.reservaId] || String(e.fecha || '').slice(0, 7) !== k) return; vistos[e.reservaId] = 1;
+      const r = R[e.reservaId]; ((r && r.pago && r.pago.lineas) || []).forEach(l => { if (!/^alquiler/i.test(String(l.concepto || ''))) ext += +l.monto || 0; }); });
+    (items || []).forEach(it => { if (/silla|mesa|mantel|vajilla/i.test(String(it.concepto || '')) && !/^alquiler\s+(churrasquera|sal[oó]n|piscina|parrilla|quincho|área|area)/i.test(String(it.concepto || ''))) ext += +it.monto || 0; });
+    ext = Math.min(Math.round(ext * 100) / 100, tAlq);
+    let anio = 0; try { const PD = panelDataMerged(); Object.keys(PD.months || {}).forEach(mk => { if (mk.slice(0, 4) !== k.slice(0, 4) || mk > k) return; ((PD.months[mk].ingresosVariosItems) || []).forEach(it => { if (esAlq(it)) anio += +it.monto || 0; }); }); } catch (e) { anio = 0; }
+    const t = (a, b) => `<div class="flex items-center justify-between gap-2" style="font-size:11px;color:var(--ink-faint);padding-left:12px;"><span>${a}</span><span class="font-mono">${b}</span></div>`;
+    return '<div style="margin-top:4px;padding-top:4px;border-top:1px dashed var(--border);">' + (ext > 0.004 ? t('Solo las áreas', fmtMoney(tAlq - ext)) + t('Sillas, mesas y otros extras', fmtMoney(ext)) : '') + (anio > 0.004 ? t('En lo que va de ' + k.slice(0, 4), fmtMoney(anio)) : '') + '</div>';
+  } catch (e) { return ''; } };
   if (items.length > 0) {
     detalleBox.classList.remove('hidden');
     /* los alquileres de áreas sociales van juntos en un bloque; el resto, cada uno en su línea */
-    const esAlq = it => /^alquiler\b|área social|area social|churrasquera|salón|salon/i.test(String(it.concepto || ''));
-    const alq = items.filter(esAlq).sort((a, b) => b.monto - a.monto), otros = items.filter(it => !esAlq(it)).sort((a, b) => b.monto - a.monto);
-    const tAlq = alq.reduce((a, it) => a + (+it.monto || 0), 0);
+    const alq = items.filter(esAlq).sort((a, b) => b.monto - a.monto), fij = items.filter(esFijo).sort((a, b) => b.monto - a.monto), otros = items.filter(it => !esAlq(it) && !esFijo(it)).sort((a, b) => b.monto - a.monto);
+    const tAlq = alq.reduce((a, it) => a + (+it.monto || 0), 0), tFij = fij.reduce((a, it) => a + (+it.monto || 0), 0);
     doc.getElementById('ingresosVariosDetalleList').innerHTML =
-      (alq.length ? fila('Alquiler de áreas sociales (' + alq.length + ')', tAlq) + alq.map(it => fila(String(it.concepto).replace(/^Alquiler\s+/i, ''), it.monto, true)).join('') : '') +
-      (otros.length ? (alq.length ? '<div style="height:6px"></div>' : '') + otros.map(it => fila(it.concepto, it.monto)).join('') : '');
+      (alq.length ? fila('Áreas sociales, sillas y mesas (' + alq.length + ')', tAlq) + alq.map(it => fila(String(it.concepto).replace(/^Alquiler\s+/i, ''), it.monto, true)).join('') + resumenAlq(tAlq) : '') +
+      (fij.length ? (alq.length ? '<div style="height:6px"></div>' : '') + fila('Alquileres fijos (' + fij.length + ')', tFij) + fij.map(it => fila(it.concepto, it.monto, true)).join('') + anioDe(esFijo) : '') +
+      (otros.length ? (alq.length || fij.length ? '<div style="height:6px"></div>' : '') + otros.map(it => fila(it.concepto, it.monto)).join('') : '');
   } else {
     detalleBox.classList.add('hidden');
     doc.getElementById('ingresosVariosDetalleList').innerHTML = '';
@@ -6432,13 +6453,18 @@ function renderIngresosBreakdown(monthData){
   try {
     const gb = doc.getElementById('garantiasMesBox'), k = monthData.key || ((monthData.year || '') + '-' + String((monthData.monthIdx || 0) + 1).padStart(2, '0'));
     const R = (typeof DATA !== 'undefined' && DATA.reservasSociales) || [], fin = k + '-31';
-    let rec = 0, dev = 0, nR = 0, nD = 0, cust = 0;
+    let rec = 0, dev = 0, ret = 0, nR = 0, nD = 0, nT = 0, cust = 0;
     R.forEach(r => { if (r.estado === 'Cancelada') return; const g = +((r.pago && r.pago.garantia != null) ? r.pago.garantia : r.garantia) || 0; const fp = String((r.pago && r.pago.fecha) || '').slice(0, 10);
       if (g > 0 && fp) { if (fp.slice(0, 7) === k) { rec += g; nR++; } if (fp <= fin) cust += g; }
-      ((r.garDev && r.garDev.historial) || []).forEach(h => { const f = String(h.fecha || '').slice(0, 10), m = +h.monto || 0; if (!f || !m) return; if (f.slice(0, 7) === k) { dev += m; nD++; } if (f <= fin) cust -= m; }); });
-    if (gb) { if (rec || dev || cust > 0.005) { gb.classList.remove('hidden');
+      const H = ((r.garDev && r.garDev.historial) || []).filter(h => String(h.fecha || '').slice(0, 10)), devTot = H.reduce((a, h) => a + (+h.monto || 0), 0);
+      H.forEach(h => { const f = String(h.fecha).slice(0, 10), m = +h.monto || 0; if (m && f.slice(0, 7) === k) { dev += m; nD++; } });
+      /* cerrada: el total de la garantía sale de custodia el día de la devolución (lo devuelto + lo retenido por descuentos) */
+      if (g > 0 && fp && r.garDev && r.garDev.estado === 'devuelta' && H.length) { const fu = String(H[H.length - 1].fecha).slice(0, 10), rt = Math.max(0, Math.round((g - devTot) * 100) / 100);
+        if (fu <= fin) cust -= g; if (rt > 0.004 && fu.slice(0, 7) === k) { ret += rt; nT++; } }
+      else H.forEach(h => { if (String(h.fecha).slice(0, 10) <= fin) cust -= (+h.monto || 0); }); });
+    if (gb) { if (rec || dev || ret || cust > 0.005) { gb.classList.remove('hidden');
         gb.innerHTML = '<p class="text-xs font-semibold mb-1.5" style="color:var(--ink-soft);">Garantías de áreas sociales <span style="font-weight:400;color:var(--ink-faint);">· no son ingreso ni gasto</span></p>' +
-          fila('Recibidas este mes' + (nR ? ' (' + nR + ')' : ''), rec, true) + fila('Devueltas este mes' + (nD ? ' (' + nD + ')' : ''), dev, true) + fila('En custodia al cierre del mes', Math.max(0, cust));
+          fila('Recibidas este mes' + (nR ? ' (' + nR + ')' : ''), rec, true) + fila('Devueltas este mes' + (nD ? ' (' + nD + ')' : ''), dev, true) + (ret > 0.004 ? fila('Retenido por descuentos' + (nT ? ' (' + nT + ')' : ''), ret, true) : '') + fila('En custodia al cierre del mes', Math.max(0, cust));
       } else { gb.classList.add('hidden'); gb.innerHTML = ''; } }
   } catch (e) {}
   renderChart2b_DonutIngresos(cobrado, extra);
@@ -7931,7 +7957,7 @@ function buildPanelData() {
       T.ingresoAscensor += e.monto;
       M.ingresosAscensorItems.push({ concepto: e.motivo, monto: e.monto });
     } else {
-      M.ingresosVariosItems.push({ concepto: e.motivo, monto: e.monto });
+      M.ingresosVariosItems.push({ concepto: e.motivo, monto: e.monto, reservaId: e.reservaId || '', desdeBanco: e.desdeBanco || '' });
       T.ingresosExtra += e.monto;
     }
   });
@@ -20278,6 +20304,7 @@ html.theme-dark .plan-aviso strong { color: var(--oro); }
       var en={ fecha:_('lkr-dev-fecha').value||iso(), monto:Math.round((parseFloat(_('lkr-dev-monto').value)||0)*100)/100, comprobante:(_('lkr-dev-comp').value||'').trim(), recibio:(_('lkr-dev-recibio').value||'').trim(), obs:(_('lkr-dev-obs').value||'').trim(), at:new Date().toISOString() };
       en.metodo=_('lkr-dev-met').value;
       var gOld=+r.garantia||0, gNew=Math.round((parseFloat(_('lkr-dev-gar').value)||0)*100)/100;
+      if(en.monto<gNew-0.004&&!en.obs){ alert('Devuelve '+money(en.monto)+' de una garantía de '+money(gNew)+'. Escriba en Observación el motivo del descuento.'); _('lkr-dev-obs').focus(); return; }
       if(en.monto>gNew+0.004){ if(confirm('Lo devuelto ('+money(en.monto)+') es más que la garantía recibida ('+money(gNew)+').\n\n¿La garantía recibida también fue de '+money(en.monto)+'? Aceptar la corrige a '+money(en.monto)+'; Cancelar deja '+money(gNew)+'.')) gNew=en.monto; }
       if(Math.abs(gNew-gOld)>0.004){ r.garantia=gNew; if(r.pago){ var ingP=(r.pago.lineas||[]).reduce(function(a,l){ return a+(+l.monto||0); },0); r.pago.garantia=gNew; if(r.pago.lineas&&r.pago.lineas.length) r.pago.total=Math.round((ingP+gNew)*100)/100; else if(r.pago.total!=null) r.pago.total=Math.round(((+r.pago.total||0)-gOld+gNew)*100)/100; }
         if(r.total!=null) r.total=Math.round(((+r.total||0)-gOld+gNew)*100)/100; (g.historial||[]).forEach(function(h){ h.garantia=gNew; }); }
@@ -28777,7 +28804,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   /* cuentas por pagar pendientes a una fecha de corte */
   B.cxpPend=function(f){ return (B.D().cxp||[]).filter(function(x){ return (!f||(x.fecha||'')<=f)&&(!x.pagado||(f&&(x.pagadoFecha||'')>f)); }); };
   /* garantías de reservas todavía por devolver a una fecha de corte */
-  B.garPend=function(f){ return (DATA.reservasSociales||[]).filter(function(r){ if(r.estado==='Cancelada'||!((+r.garantia||0)>0)) return false; var fe=String(r.fecha||r.inicio||'').slice(0,10); if(f&&fe&&fe>f) return false;
+  B.garPend=function(f){ return (DATA.reservasSociales||[]).filter(function(r){ if(r.estado==='Cancelada'||!((+r.garantia||0)>0)) return false; var fe=String((r.pago&&r.pago.fecha)||r.fecha||r.inicio||'').slice(0,10); if(f&&fe&&fe>f) return false;
       var g=r.garDev||{}; if(g.estado!=='devuelta') return true; var h=g.historial||[], u=h.length?String(h[h.length-1].fecha||'').slice(0,10):''; return !!(f&&u&&u>f); }); };
   /* expensas cobradas por adelantado (meses prepagados que todavía no se devengaron) */
   B.adelantadas=function(f){ var t=0, hoyS=B.hoy();
@@ -31634,7 +31661,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228115207'; window.LUKA_BUILD=B;
+(function(){ var B='20261228121506'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
