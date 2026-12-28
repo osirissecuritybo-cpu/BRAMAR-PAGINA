@@ -28553,35 +28553,40 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba-ov .lba-comp-d dt{color:#5B6B7F}
 #lba-ov .lba-comp-d dd{margin:0;color:#0B2440}
 /* panel vs extracto */
-#lba .pv-k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 12px}
-#lba .pv-k>div{border:1px solid #E3E8EF;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
-#lba .pv-k span{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:#5B6B7F;font-weight:700}
-#lba .pv-k b{font-size:14px;color:#0B2440;font-weight:600}
-#lba .pv-k em{font-style:normal;font-size:12.5px;font-weight:700;margin-top:4px}
-#lba .pv-k em.ok{color:#1F4FD1}
-#lba .pv-k em.mal{color:#B42318}
-#lba .pv-h{display:flex;align-items:center;gap:8px;margin:18px 0 6px;font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:#0B2440}
-#lba .pv-h span{background:#0B2440;color:#fff;border-radius:10px;font-size:11.5px;padding:1px 8px;letter-spacing:0}
-#lba .pv-l{border:1px solid #E3E8EF;border-radius:12px;overflow:hidden}
-#lba .pv-r{display:grid;grid-template-columns:84px minmax(0,1.6fr) 110px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid #F0F3F8;font-size:13px}
-#lba .pv-r:last-child{border-bottom:0}
-#lba .pv-r.mal{background:#FFFBFA}
-#lba .pv-f{color:#5B6B7F;font-variant-numeric:tabular-nums}
+#lba .pv-k{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid #E3E8EF;border-radius:12px;margin:0 0 18px;overflow:hidden}
+#lba .pv-k>div{padding:12px 16px;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;border-right:1px solid #E3E8EF}
+#lba .pv-k>div:last-child{border-right:0;display:flex;flex-direction:column;justify-content:center}
+#lba .pv-k span{grid-column:1/-1;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#5B6B7F;font-weight:700;margin-bottom:4px}
+#lba .pv-k b{font-size:14px;color:#0B2440;font-weight:600;font-variant-numeric:tabular-nums}
+#lba .pv-k small{font-size:12px;color:#8A97A8}
+#lba .pv-k em{grid-column:1/-1;font-style:normal;font-size:12.5px;font-weight:700;margin-top:4px}
+#lba .pv-k .ok{color:#1F4FD1}
+#lba .pv-k .mal{color:#B42318}
+#lba .pv-st b{font-size:15px}
+#lba .pv-st .pv-l.pri{background:#0B2440;color:#fff;padding:8px 14px;margin-top:8px;align-self:flex-start}
+#lba .pv-s{margin:0 0 18px}
+#lba .pv-s h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#5B6B7F;min-height:32px}
+#lba .pv-s h4 span{color:#0B2440;font-weight:700;letter-spacing:0;font-size:12.5px}
+#lba .pv-s h4 .pv-l{margin-left:auto;text-transform:none;letter-spacing:0}
+#lba .pv-r{display:grid;grid-template-columns:78px minmax(0,1fr) 104px auto;gap:12px;align-items:center;padding:9px 2px;border-top:1px solid #EEF1F5;font-size:13px}
+#lba .pv-f{color:#8A97A8;font-variant-numeric:tabular-nums;font-size:12.5px}
 #lba .pv-c{min-width:0}
 #lba .pv-c b{display:block;font-weight:600;color:#0B2440;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lba .pv-c small{display:block;color:#5B6B7F;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lba .pv-a{text-align:right;font-weight:700;color:#0B2440;font-variant-numeric:tabular-nums}
+#lba .pv-c small{display:block;color:#8A97A8;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lba .pv-c i{font-style:normal;color:#5B6B7F}
+#lba .pv-r.mal .pv-c i{color:#B42318}
+#lba .pv-a{text-align:right;font-weight:600;color:#0B2440;font-variant-numeric:tabular-nums}
 #lba .pv-a.in{color:#1F4FD1}
-#lba .pv-x{font-size:12px;color:#5B6B7F}
-#lba .pv-r.mal .pv-x{color:#B42318}
-#lba .pv-b{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
-#lba .pv-b .btn{min-height:36px;font-size:12.5px}
-#lba .pv-v{color:#1F4FD1;font-size:13px;margin:4px 0 0}
-#lba .pv-bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
-#lba .pv-bulk span{font-size:12.5px;color:#5B6B7F}
-#lba .pv-d{margin-top:16px}
-#lba .pv-d summary{cursor:pointer;font-size:13px;font-weight:600;color:#0B2440;min-height:36px;display:flex;align-items:center}
-@media(max-width:900px){#lba .pv-k{grid-template-columns:1fr}#lba .pv-r{grid-template-columns:70px minmax(0,1fr) auto}#lba .pv-x{grid-column:2/-1}#lba .pv-b{grid-column:1/-1}}
+#lba .pv-b{display:flex;gap:2px;justify-content:flex-end}
+#lba .pv-l{border:0;background:none;font:inherit;font-size:12.5px;color:#5B6B7F;cursor:pointer;padding:8px 8px;border-radius:8px;white-space:nowrap}
+#lba .pv-l:hover{background:#F2F5F9;color:#0B2440}
+#lba .pv-l.pri{color:#1F4FD1;font-weight:600}
+#lba .pv-s h4 .pv-l.pri{background:#0B2440;color:#fff;padding:7px 12px}
+#lba .pv-v{color:#8A97A8;font-size:13px;margin:6px 2px 0}
+#lba .pv-d{margin:0 0 18px}
+#lba .pv-d summary{cursor:pointer;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#5B6B7F;font-weight:700;min-height:32px;display:flex;align-items:center}
+#lba .pv-n{font-size:12.5px;color:#8A97A8}
+@media(max-width:900px){#lba .pv-k{grid-template-columns:1fr}#lba .pv-k>div{border-right:0;border-bottom:1px solid #E3E8EF}#lba .pv-r{grid-template-columns:70px minmax(0,1fr) auto}#lba .pv-b{grid-column:2/-1;justify-content:flex-start}}
 /* caja chica vinculada */
 .lba-cc{border:1px solid #E3E8EF;border-radius:10px;padding:10px 12px;margin:0 0 8px}
 .lba-cch{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -30357,62 +30362,94 @@ button.lkrp-b:hover{border-color:#1E4E86}
     $('p-cc').onclick=function(){ var n=prompt('Nombre del centro de costo'); if(!n||!n.trim()) return; if(b.centros.indexOf(n.trim())>=0) return B.toast('Ya existe.','info'); b.centros.push(n.trim()); B.guardar('Centro de costo agregado'); B.pintar(); }; };
 
   /* ---------------- Panel financiero vs extracto ----------------
-     Cada ingreso y egreso del Panel financiero (que sale del Reporte diario) debe tener su movimiento en el extracto,
-     con el mismo monto y la misma fecha (el efectivo se deposita aparte). Y cada movimiento del extracto debe estar en el panel. */
+     El extracto es la verdad: todo lo cargado y corregido en auditoría debe estar en el Panel financiero (que sale del Reporte diario).
+     Cruce: recibos enlazados, reservas enlazadas (el depósito puede incluir la garantía, que no es ingreso), enlaces a mano,
+     mismo monto y fecha; si un depósito junta varios conceptos, se completa con otros registros del Panel que sumen la diferencia. */
+  function pvbLimpiar(){ var b=B.D(), n=0; /* lo agregado desde el banco se quita cuando ese depósito ya tiene su recibo o su reserva */
+    var cub={}; b.movs.forEach(function(m){ if(m.pagoId||m.ref) cub[m.id]=1; });
+    var D=DATA.diario||[], L=D.filter(function(e){ return !(e.desdeBanco&&!e.complemento&&cub[e.desdeBanco]&&(n++,true)); }); if(n){ DATA.diario=L; b.movs.forEach(function(m){ if(cub[m.id]&&m.panelIds) m.panelIds=m.panelIds.filter(function(k){ return !/^e:/.test(k)||L.some(function(e){ return 'e:'+e.id===k; }); }); }); }
+    return n; }
   function pvbDatos(){ var r=B.rango(), c=S.f.cuenta, b=B.D();
     var DI=(DATA.diario||[]).filter(function(e){ var f=String(e.fecha||''); return f>=r[0]&&f<=r[1]&&!e.hist&&!e.origenPanel&&(+e.monto||0)>0; });
     var pagoDe={}; (DATA.deptos||[]).forEach(function(d){ (d.pagos_registrados||[]).forEach(function(p){ pagoDe[p.id]={p:p,d:d}; }); });
+    var resDe={}; (DATA.reservasSociales||[]).forEach(function(z){ resDe[z.id]=z; });
     var G={}, P=[];
-    DI.forEach(function(e){ var k=e.pagoId?('p:'+e.pagoId):('e:'+e.id); if(!G[k]){ G[k]={k:k,ids:[],tipo:e.tipo,fecha:e.fecha,monto:0,motivo:e.motivo||'',pagoId:e.pagoId||'',cat:e.categoria||'',e:e}; P.push(G[k]); } G[k].ids.push(e.id); G[k].monto=r2(G[k].monto+(+e.monto||0)); });
-    P.forEach(function(x){ var pg=x.pagoId&&pagoDe[x.pagoId]; x.pago=pg?pg.p:null; x.depto=pg?pg.d.depto:(x.e.depto||''); x.metodo=pg?(pg.p.metodo||''):(x.e.metodo||'');
+    DI.forEach(function(e){ var k=e.pagoId?('p:'+e.pagoId):e.reservaId?('r:'+e.reservaId):('e:'+e.id); if(!G[k]){ G[k]={k:k,ids:[],tipo:e.tipo,fecha:e.fecha,monto:0,motivo:e.motivo||'',pagoId:e.pagoId||'',cat:e.categoria||'',e:e}; P.push(G[k]); } G[k].ids.push(e.id); G[k].monto=r2(G[k].monto+(+e.monto||0)); });
+    P.forEach(function(x){ var pg=x.pagoId&&pagoDe[x.pagoId], rv=x.e.reservaId&&resDe[x.e.reservaId]; x.pago=pg?pg.p:null; x.res=rv||null; x.depto=pg?pg.d.depto:(rv&&rv.depto)||x.e.depto||'';
+      x.metodo=pg?(pg.p.metodo||''):rv&&rv.pago?(rv.pago.metodo||''):(x.e.metodo||''); x.gar=rv?(+(rv.pago&&rv.pago.garantia!=null?rv.pago.garantia:rv.garantia)||0):0;
       x.ef=/efectivo/i.test(x.metodo)||x.cat==='cajachica'||/\(efectivo\)/i.test(x.motivo); x.ok=!!x.e.concOk; });
     var M=b.movs.filter(function(m){ return !m.anulado&&m.fecha>=r[0]&&m.fecha<=r[1]&&(!c||m.cuenta===c)&&!B.esInterno(m); });
-    var usadoP={}, usadoM={}, PAR=[];
-    var unir=function(m,L,como){ L.forEach(function(x){ usadoP[x.k]=m.id; }); usadoM[m.id]=1; PAR.push({m:m,L:L,como:como}); };
-    /* 1) enlaces que ya existen: recibo enlazado en auditoría, o enlace manual con el panel */
+    var usadoP={}, PAR=[], parDe={};
+    var unir=function(m,L,como){ L.forEach(function(x){ usadoP[x.k]=m.id; }); var o={m:m,L:L,como:como}; PAR.push(o); parDe[m.id]=o; return o; };
+    var esp=function(L,conG){ return r2(L.reduce(function(a,x){ return a+x.monto+(conG?x.gar:0); },0)); };
+    var dias=function(a,z){ return Math.abs((new Date(a)-new Date(z))/864e5); };
+    /* 1) enlaces que ya existen en auditoría */
     M.forEach(function(m){ var L=[];
       if(m.pagoId) String(m.pagoId).split(',').forEach(function(pid){ var x=G['p:'+pid]; if(x&&!usadoP[x.k]) L.push(x); });
+      if(m.ref&&/^r:/.test(m.ref)){ var x=G[m.ref]; if(x&&!usadoP[x.k]) L.push(x); }
       (m.panelIds||[]).forEach(function(k){ var x=G[k]; if(x&&!usadoP[x.k]&&L.indexOf(x)<0) L.push(x); });
-      if(L.length) unir(m,L,m.panelIds&&m.panelIds.length?'enlazado a mano':'recibo enlazado'); });
-    /* 2) mismo tipo, mismo monto y misma fecha */
-    M.forEach(function(m){ if(usadoM[m.id]) return; var x=P.filter(function(x){ return !usadoP[x.k]&&x.tipo===m.tipo&&x.fecha===m.fecha&&Math.abs(x.monto-Math.abs(m.imp))<0.01; })[0]; if(x) unir(m,[x],'mismo monto y fecha'); });
-    var SP=P.filter(function(x){ return !usadoP[x.k]; }), SM=M.filter(function(m){ return !usadoM[m.id]; });
-    /* para lo que queda: mismo monto con otra fecha (hasta 7 días) = posible pareja */
-    SP.forEach(function(x){ x.pos=SM.filter(function(m){ return m.tipo===x.tipo&&Math.abs(Math.abs(m.imp)-x.monto)<0.01&&Math.abs((new Date(m.fecha)-new Date(x.fecha))/864e5)<=(x.ef?60:7); }).sort(function(a,z){ return Math.abs(new Date(a.fecha)-new Date(x.fecha))-Math.abs(new Date(z.fecha)-new Date(x.fecha)); })[0]||null; });
-    var dif=PAR.filter(function(o){ var t=r2(o.L.reduce(function(a,x){ return a+x.monto; },0)); return Math.abs(t-Math.abs(o.m.imp))>=0.01||o.L.some(function(x){ return !x.ef&&x.fecha!==o.m.fecha; }); });
+      if(L.length) unir(m,L,'enlazado'); });
+    /* 2) mismo tipo y mismo monto (con o sin garantía): misma fecha primero, después hasta 7 días */
+    [0,7].forEach(function(tol){ M.forEach(function(m){ if(parDe[m.id]) return; var a=Math.abs(m.imp);
+      var x=P.filter(function(x){ return !usadoP[x.k]&&x.tipo===m.tipo&&(Math.abs(x.monto-a)<0.01||(x.gar&&Math.abs(x.monto+x.gar-a)<0.01))&&(tol?dias(x.fecha,m.fecha)<=tol:x.fecha===m.fecha)&&(tol===0||x.res||x.ef); })[0];
+      if(x) unir(m,[x],'monto'); }); });
+    /* 3) el depósito junta varios conceptos: completar con registros sueltos que sumen lo que falta (hasta 3) */
+    PAR.forEach(function(o){ var a=Math.abs(o.m.imp), f=r2(a-esp(o.L,false)), fg=r2(a-esp(o.L,true)); if(f<0.01||fg<0.01&&fg>-0.01) return;
+      var C=P.filter(function(x){ return !usadoP[x.k]&&x.tipo===o.m.tipo&&dias(x.fecha,o.m.fecha)<=7; }).slice(0,14), hit=null;
+      [f,fg].some(function(obj){ if(obj<0.01) return false; for(var i=0;i<C.length&&!hit;i++){ if(Math.abs(C[i].monto-obj)<0.01){ hit=[C[i]]; break; }
+          for(var j=i+1;j<C.length&&!hit;j++){ if(Math.abs(C[i].monto+C[j].monto-obj)<0.01){ hit=[C[i],C[j]]; break; }
+            for(var k=j+1;k<C.length;k++){ if(Math.abs(C[i].monto+C[j].monto+C[k].monto-obj)<0.01){ hit=[C[i],C[j],C[k]]; break; } } } } return !!hit; });
+      if(hit) hit.forEach(function(x){ usadoP[x.k]=o.m.id; o.L.push(x); }); });
+    var SP=P.filter(function(x){ return !usadoP[x.k]; }), SM=M.filter(function(m){ return !parDe[m.id]; });
+    SP.forEach(function(x){ x.pos=SM.filter(function(m){ return m.tipo===x.tipo&&(Math.abs(Math.abs(m.imp)-x.monto)<0.01||(x.gar&&Math.abs(Math.abs(m.imp)-x.monto-x.gar)<0.01))&&dias(m.fecha,x.fecha)<=(x.ef?60:15); }).sort(function(a,z){ return dias(a.fecha,x.fecha)-dias(z.fecha,x.fecha); })[0]||null; });
+    var dif=PAR.filter(function(o){ var a=Math.abs(o.m.imp); o.esp=esp(o.L,false); o.espG=esp(o.L,true); o.conG=o.L.some(function(x){ return x.gar; })&&Math.abs(o.espG-a)<0.01;
+      return !(Math.abs(o.esp-a)<0.01||o.conG)||o.L.some(function(x){ return !x.ef&&!x.res&&x.fecha!==o.m.fecha; }); });
     var sum=function(L,f){ return r2(L.reduce(function(a,x){ return a+f(x); },0)); };
-    return {P:P,M:M,PAR:PAR,SP:SP,SM:SM,dif:dif,
+    var garB=sum(PAR.filter(function(o){ return o.conG; }),function(o){ return o.espG-o.esp; });
+    return {P:P,M:M,PAR:PAR,SP:SP,SM:SM,dif:dif,garB:garB,
       tot:{pi:sum(P.filter(function(x){ return x.tipo==='ingreso'; }),function(x){ return x.monto; }),pe:sum(P.filter(function(x){ return x.tipo==='egreso'; }),function(x){ return x.monto; }),
            bi:sum(M.filter(function(m){ return m.imp>0; }),function(m){ return m.imp; }),be:sum(M.filter(function(m){ return m.imp<0; }),function(m){ return -m.imp; })}}; }
   B.panelVsExtracto=pvbDatos;
   PANT.pvb=function(c){ var b=B.D(); if(!b.movs.length){ c.innerHTML='<div class="lba-empty"><b>Sin extractos</b>Importe un extracto para compararlo con el Panel financiero.</div>'; return; }
+    if(pvbLimpiar()){ try{ B.guardar(); if(typeof refreshPanelIfOpen==='function') refreshPanelIfOpen(); }catch(e){} }
     var D=pvbDatos(), t=D.tot, SPv=D.SP.filter(function(x){ return !x.ok; }), SPef=SPv.filter(function(x){ return x.ef; }), SPb=SPv.filter(function(x){ return !x.ef; }), SMv=D.SM.filter(function(m){ return !m.panelOk; });
-    var cerr=D.SP.filter(function(x){ return x.ok; }).length+D.SM.filter(function(m){ return m.panelOk; }).length;
-    var lin=function(x){ return '<span class="pv-f">'+fCorta(x.fecha)+'</span><span class="pv-c"><b>'+esc(x.motivo||'Movimiento')+'</b><small>'+(x.pago?'Recibo '+esc(x.pago.recibo_no||'')+' · ':'')+(x.depto?'Depto '+esc(x.depto)+' · ':'')+esc(x.metodo||'Reporte diario')+'</small></span><span class="pv-a '+(x.tipo==='ingreso'?'in':'')+'">'+(x.tipo==='ingreso'?'+':'−')+num(x.monto)+'</span>'; };
-    var linM=function(m){ return '<span class="pv-f">'+fCorta(m.fecha)+'</span><span class="pv-c"><b>'+esc(m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||''))+'</b><small>'+esc(B.titulo(m.contra||m.desc||''))+(m.cat?' · '+esc(m.cat):'')+'</small></span><span class="pv-a '+(m.imp>0?'in':'')+'">'+(m.imp>0?'+':'−')+num(Math.abs(m.imp))+'</span>'; };
-    var dIn=r2(t.pi-t.bi), dEg=r2(t.pe-t.be);
-    c.innerHTML='<div class="pv-k">'+
-      '<div><span>Ingresos</span><b>Panel '+money(t.pi)+'</b><b>Extracto '+money(t.bi)+'</b><em class="'+(Math.abs(dIn)<0.01?'ok':'mal')+'">'+(Math.abs(dIn)<0.01?'Coinciden':'Diferencia '+money(dIn))+'</em></div>'+
-      '<div><span>Egresos</span><b>Panel '+money(t.pe)+'</b><b>Extracto '+money(t.be)+'</b><em class="'+(Math.abs(dEg)<0.01?'ok':'mal')+'">'+(Math.abs(dEg)<0.01?'Coinciden':'Diferencia '+money(dEg))+'</em></div>'+
-      '<div><span>Revisión</span><b>'+D.PAR.length+' coinciden</b><b>'+(SPb.length+SMv.length+D.dif.length)+' por revisar</b><em class="'+((SPb.length+SMv.length+D.dif.length)?'mal':'ok')+'">'+((SPb.length+SMv.length+D.dif.length)?'Pendiente':'Todo cuadra')+'</em></div></div>'+
-      '<p class="lba-mut" style="margin:0 0 12px">Compara el periodo elegido arriba. El efectivo cobrado no entra directo al banco: se lista aparte y se cuadra con su depósito.</p>'+
-      (D.dif.length?'<h4 class="pv-h">Enlazados con otro monto u otra fecha <span>'+D.dif.length+'</span></h4><div class="pv-l">'+D.dif.map(function(o){ var tt=r2(o.L.reduce(function(a,x){ return a+x.monto; },0)); return '<div class="pv-r mal">'+linM(o.m)+'<span class="pv-x">Panel: '+o.L.map(function(x){ return fCorta(x.fecha)+' '+num(x.monto); }).join(' + ')+(Math.abs(tt-Math.abs(o.m.imp))>=0.01?' · difiere '+num(r2(Math.abs(o.m.imp)-tt)):'')+'</span><span class="pv-b"><button type="button" class="btn" data-pv-det="'+esc(o.m.id)+'">Abrir</button>'+(o.L.length===1&&!o.L[0].pagoId?'<button type="button" class="btn" data-pv-ed="'+esc(o.L[0].k)+'" data-pv-f="'+esc(o.m.fecha)+'" data-pv-m="'+Math.abs(o.m.imp)+'">Igualar al extracto</button>':'')+'</span></div>'; }).join('')+'</div>':'')+
-      '<h4 class="pv-h">En el Panel, sin movimiento en el extracto <span>'+SPb.length+'</span></h4>'+
-      (SPb.length?'<div class="pv-l">'+SPb.map(function(x){ return '<div class="pv-r">'+lin(x)+(x.pos?'<span class="pv-x">En el extracto hay '+num(Math.abs(x.pos.imp))+' el '+fCorta(x.pos.fecha)+'</span>':'<span class="pv-x">No hay un movimiento con ese monto</span>')+'<span class="pv-b">'+(x.pos?'<button type="button" class="btn primary" data-pv-link="'+esc(x.k)+'" data-pv-mov="'+esc(x.pos.id)+'">Enlazar'+(x.pos.fecha!==x.fecha&&!x.ef?' y usar su fecha':'')+'</button>':'')+'<button type="button" class="btn" data-pv-ed="'+esc(x.k)+'">Editar</button><button type="button" class="btn" data-pv-ok="'+esc(x.k)+'">Cerrar</button></span></div>'; }).join('')+'</div>':'<p class="pv-v">Todo lo del Panel está en el extracto.</p>')+
-      '<h4 class="pv-h">En el extracto, sin registro en el Panel <span>'+SMv.length+'</span></h4>'+
-      (function(){ var depDe=function(m){ return (m.deptos&&m.deptos.length===1)?m.deptos[0]:(m.sug&&m.sug.deptos&&m.sug.deptos.length===1?m.sug.deptos[0]:''); };
-        var par=SMv.filter(function(m){ return SPv.some(function(x){ return x.pos===m; }); }), reg=SMv.filter(function(m){ return par.indexOf(m)<0&&m.tipo==='ingreso'&&depDe(m); }), add=SMv.filter(function(m){ return par.indexOf(m)<0&&reg.indexOf(m)<0; });
-        if(!add.length&&!par.length) return '';
-        return '<div class="pv-bulk">'+(add.length?'<button type="button" class="btn primary" id="pv-addall">Agregar todo al Panel ('+add.length+')</button>':'')+(par.length?'<button type="button" class="btn" id="pv-linkall">Enlazar todas las parejas ('+par.length+')</button>':'')+(reg.length?'<span>'+reg.length+(reg.length===1?' parece pago de un depto: regístrelo con su recibo':' parecen pagos de deptos: regístrelos con su recibo')+'.</span>':'')+'</div>'; })()+
-      (SMv.length?'<div class="pv-l">'+SMv.map(function(m){ var par=SPv.filter(function(x){ return x.pos===m; })[0]; if(par) return '<div class="pv-r">'+linM(m)+'<span class="pv-x">Posible pareja en el Panel: '+esc(par.motivo||'')+' del '+fCorta(par.fecha)+'</span><span class="pv-b"><button type="button" class="btn primary" data-pv-link="'+esc(par.k)+'" data-pv-mov="'+esc(m.id)+'">Enlazar</button><button type="button" class="btn" data-pv-det="'+esc(m.id)+'">Abrir</button></span></div>'; var dep=(m.deptos&&m.deptos.length===1)?m.deptos[0]:(m.sug&&m.sug.deptos&&m.sug.deptos.length===1?m.sug.deptos[0]:''); return '<div class="pv-r">'+linM(m)+'<span class="pv-x">'+(m.tipo==='ingreso'&&dep?'Parece del depto '+esc(dep)+': registre su recibo':m.tipo==='ingreso'?'Ingreso sin registrar en el Panel':'Egreso sin registrar en el Panel')+'</span><span class="pv-b">'+(m.tipo==='ingreso'&&dep?'<button type="button" class="btn primary" data-pv-reg="'+esc(m.id)+'" data-pv-dep="'+esc(dep)+'">Registrar pago</button>':'<button type="button" class="btn primary" data-pv-add="'+esc(m.id)+'">Agregar al Panel</button>')+'<button type="button" class="btn" data-pv-det="'+esc(m.id)+'">Abrir</button><button type="button" class="btn" data-pv-mok="'+esc(m.id)+'">Cerrar</button></span></div>'; }).join('')+'</div>':'<p class="pv-v">Todo lo del extracto está en el Panel.</p>')+
-      (SPef.length?'<details class="pv-d"><summary>Efectivo cobrado: '+SPef.length+' por '+money(r2(SPef.reduce(function(a,x){ return a+x.monto; },0)))+'</summary><p class="lba-mut">No entra directo al banco. Se cuadra cuando se enlaza el depósito del efectivo con sus recibos.</p><div class="pv-l">'+SPef.map(function(x){ return '<div class="pv-r">'+lin(x)+(x.pos?'<span class="pv-x">Depósito posible: '+num(Math.abs(x.pos.imp))+' el '+fCorta(x.pos.fecha)+'</span>':'<span class="pv-x"></span>')+'<span class="pv-b">'+(x.pos?'<button type="button" class="btn" data-pv-link="'+esc(x.k)+'" data-pv-mov="'+esc(x.pos.id)+'">Enlazar</button>':'')+'<button type="button" class="btn" data-pv-ok="'+esc(x.k)+'">Cerrar</button></span></div>'; }).join('')+'</div></details>':'')+
-      (cerr?'<p class="lba-mut" style="margin-top:12px">'+cerr+' cerrados a mano. <button type="button" class="lba-link" id="pv-reabrir">Volver a mostrarlos</button></p>':'')+
-      '<div id="pv-f"></div>';
+    var difF=D.dif.filter(function(o){ return r2(Math.abs(o.m.imp)-o.esp)>=0.01&&!o.conG; });
+    var cerr=D.SP.filter(function(x){ return x.ok; }).length+D.SM.filter(function(m){ return m.panelOk; }).length, pend=SPb.length+SMv.length+D.dif.length;
+    var depDe=function(m){ return (m.deptos&&m.deptos.length===1)?m.deptos[0]:(m.sug&&m.sug.deptos&&m.sug.deptos.length===1?m.sug.deptos[0]:''); };
+    var catM=function(m){ return m.cat||(m.sug&&m.sug.cat)||''; };
+    var esRec=function(m){ return m.tipo==='ingreso'&&depDe(m)&&/^Expensas/.test(catM(m)); };
+    var cM=function(m){ return esc(m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||'')); };
+    var row=function(f,tit,sub,imp,acc,cls){ return '<div class="pv-r'+(cls?' '+cls:'')+'"><span class="pv-f">'+f+'</span><span class="pv-c"><b>'+tit+'</b><small>'+sub+'</small></span><span class="pv-a'+(imp>0?' in':'')+'">'+(imp>0?'+':'−')+num(Math.abs(imp))+'</span><span class="pv-b">'+acc+'</span></div>'; };
+    var bt=function(t,attrs,pri){ return '<button type="button" class="pv-l'+(pri?' pri':'')+'" '+attrs+'>'+t+'</button>'; };
+    var efI=r2(SPef.filter(function(x){ return x.tipo==='ingreso'; }).reduce(function(a,x){ return a+x.monto; },0)), efE=r2(SPef.filter(function(x){ return x.tipo==='egreso'; }).reduce(function(a,x){ return a+x.monto; },0));
+    var dIn=r2(t.pi-t.bi+D.garB-efI), dEg=r2(t.pe-t.be-efE);
+    var kp=function(n,p,e,d,nota){ return '<div><span>'+n+'</span><b>'+money(p)+'</b><small>Panel</small><b>'+money(e)+'</b><small>Extracto</small><em class="'+(Math.abs(d)<0.01?'ok':'mal')+'">'+(Math.abs(d)<0.01?'Cuadra':'Falta cuadrar '+(d>0?'+':'−')+num(Math.abs(d)))+(nota?'<small> · '+nota+'</small>':'')+'</em></div>'; };
+    var nI=[D.garB>0.005?num(D.garB)+' de garantías':'',efI>0.005?num(efI)+' en efectivo':''].filter(Boolean).join(' y '), nE=efE>0.005?num(efE)+' en efectivo':'';
+    var h='<div class="pv-k">'+kp('Ingresos',t.pi,t.bi,dIn,nI?'ya descuenta '+nI:'')+kp('Egresos',t.pe,t.be,dEg,nE?'ya descuenta '+nE:'')+'<div class="pv-st"><b class="'+(pend?'mal':'ok')+'">'+(pend?pend+' por revisar':'Todo cuadra')+'</b><small>'+D.PAR.length+' coinciden</small>'+((SMv.length||difF.length)?bt('Pasar todo al Panel','id="pv-addall"',1):'')+'</div></div>';
+    if(D.dif.length) h+='<div class="pv-s"><h4>Otro monto u otra fecha<span>'+D.dif.length+'</span></h4>'+D.dif.map(function(o){ var a=Math.abs(o.m.imp), df=r2(a-o.esp);
+        return row(fCorta(o.m.fecha),cM(o.m),'Panel: '+o.L.map(function(x){ return esc(x.motivo||'')+' '+num(x.monto); }).join(' + ')+(Math.abs(df)>=0.01?' · <i>falta '+num(df)+' en el Panel</i>':' · <i>otra fecha</i>'),o.m.imp,
+          bt('Abrir','data-pv-det="'+esc(o.m.id)+'"')+(o.L.length===1&&!o.L[0].pagoId&&!o.L[0].res?bt('Igualar','data-pv-ed="'+esc(o.L[0].k)+'" data-pv-f="'+esc(o.m.fecha)+'" data-pv-m="'+a+'"',1):(Math.abs(df)>=0.01?bt('Agregar '+num(df),'data-pv-adddif="'+esc(o.m.id)+'" data-pv-dif="'+df+'"',1):'')),'mal'); }).join('')+'</div>';
+    h+='<div class="pv-s"><h4>En el extracto, falta en el Panel<span>'+SMv.length+'</span>'+'</h4>'+
+      (SMv.length?SMv.map(function(m){ var par=SPv.filter(function(x){ return x.pos===m; })[0], dep=depDe(m);
+        if(par) return row(fCorta(m.fecha),cM(m),'En el Panel: '+esc(par.motivo||'')+' del '+fCorta(par.fecha),m.imp,bt('Enlazar','data-pv-link="'+esc(par.k)+'" data-pv-mov="'+esc(m.id)+'"',1)+bt('Abrir','data-pv-det="'+esc(m.id)+'"'));
+        return row(fCorta(m.fecha),cM(m),esc(B.titulo(m.contra||''))+(catM(m)?' · '+esc(catM(m)):'')+(esRec(m)?' · sin recibo del depto '+esc(dep):''),m.imp,
+          (esRec(m)?bt('Registrar recibo','data-pv-reg="'+esc(m.id)+'" data-pv-dep="'+esc(dep)+'"'):'')+bt('Agregar','data-pv-add="'+esc(m.id)+'"',!esRec(m))+bt('Abrir','data-pv-det="'+esc(m.id)+'"')+bt('Cerrar','data-pv-mok="'+esc(m.id)+'"')); }).join('')
+        :'<p class="pv-v">Todo lo del extracto está en el Panel.</p>')+'</div>';
+    h+='<div class="pv-s"><h4>En el Panel, no está en el extracto<span>'+SPb.length+'</span></h4>'+
+      (SPb.length?SPb.map(function(x){ return row(fCorta(x.fecha),esc(x.motivo||'Movimiento'),(x.pago?'Recibo '+esc(x.pago.recibo_no||'')+' · ':'')+(x.depto?'Depto '+esc(x.depto)+' · ':'')+esc(x.metodo||'Reporte diario')+(x.pos?' · <i>en el extracto: '+num(Math.abs(x.pos.imp))+' el '+fCorta(x.pos.fecha)+'</i>':''),x.tipo==='ingreso'?x.monto:-x.monto,
+          (x.pos?bt('Enlazar','data-pv-link="'+esc(x.k)+'" data-pv-mov="'+esc(x.pos.id)+'"',1):'')+bt('Editar','data-pv-ed="'+esc(x.k)+'"')+bt('Cerrar','data-pv-ok="'+esc(x.k)+'"')); }).join('')
+        :'<p class="pv-v">Todo lo del Panel está en el extracto.</p>')+'</div>';
+    if(SPef.length) h+='<details class="pv-d"><summary>Efectivo cobrado · '+SPef.length+' · '+money(r2(SPef.reduce(function(a,x){ return a+x.monto; },0)))+'</summary>'+SPef.map(function(x){ return row(fCorta(x.fecha),esc(x.motivo||''),esc(x.metodo||'Efectivo')+(x.pos?' · <i>depósito posible '+num(Math.abs(x.pos.imp))+' el '+fCorta(x.pos.fecha)+'</i>':''),x.monto,(x.pos?bt('Enlazar','data-pv-link="'+esc(x.k)+'" data-pv-mov="'+esc(x.pos.id)+'"'):'')+bt('Cerrar','data-pv-ok="'+esc(x.k)+'"')); }).join('')+'</details>';
+    if(cerr) h+='<p class="pv-n">'+cerr+' cerrados a mano · '+bt('Volver a mostrarlos','id="pv-reabrir"')+'</p>';
+    c.innerHTML=h+'<div id="pv-f"></div>';
     var G={}; D.P.forEach(function(x){ G[x.k]=x; });
     var refrescar=function(){ try{ if(typeof refreshPanelIfOpen==='function') refreshPanelIfOpen(); }catch(e){} B.pintar(); };
     var ent=function(x){ return (DATA.diario||[]).filter(function(e){ return x.ids.indexOf(e.id)>=0; }); };
+    var agregar=function(m,monto,mot,comp){ var cat=catM(m), cg=m.imp>0?(/^Expensas/.test(cat)?'expensa':'otro'):'otro';
+      var e=agregarMovimientoDiario(m.fecha,m.imp>0?'ingreso':'egreso',cg,mot||(m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||'Movimiento del banco')),monto!=null?monto:Math.abs(m.imp),{desdeBanco:m.id,depto:depDe(m)||'',complemento:!!comp});
+      m.panelIds=(m.panelIds||[]).concat(['e:'+e.id]); B.histo(m,'Agregado al Panel financiero'); return e; };
     var editar=function(x,fN,mN){ if(x.pago&&window.lukaEditarRecibo){ return window.lukaEditarRecibo(x.depto,x.pago.id,function(){ refrescar(); }); }
-      var e=x.e; $('pv-f').innerHTML='<div class="lba-card2"><h3>Editar en el Panel</h3><p class="lba-mut">Cambia el movimiento en el Reporte diario y en el Panel financiero.</p><div class="lba-g"><label>Fecha<input type="date" id="pvf-f" value="'+esc(fN||e.fecha)+'"></label><label>Monto (Bs)<input id="pvf-m" inputmode="decimal" value="'+esc(String(mN!=null?mN:e.monto).replace('.',','))+'"></label><label class="dos">Motivo<input id="pvf-t" value="'+esc(e.motivo||'')+'"></label></div><div class="lba-pie"><button type="button" class="btn" id="pvf-x">Cancelar</button><button type="button" class="btn primary" id="pvf-ok">Guardar</button></div></div>';
+      var e=x.e; $('pv-f').innerHTML='<div class="lba-card2"><h3>Editar en el Panel</h3><div class="lba-g"><label>Fecha<input type="date" id="pvf-f" value="'+esc(fN||e.fecha)+'"></label><label>Monto (Bs)<input id="pvf-m" inputmode="decimal" value="'+esc(String(mN!=null?mN:e.monto).replace('.',','))+'"></label><label class="dos">Motivo<input id="pvf-t" value="'+esc(e.motivo||'')+'"></label></div><div class="lba-pie"><button type="button" class="btn" id="pvf-x">Cancelar</button><button type="button" class="btn primary" id="pvf-ok">Guardar</button></div></div>';
       $('pv-f').scrollIntoView({block:'center',behavior:'smooth'}); $('pvf-x').onclick=function(){ $('pv-f').innerHTML=''; };
       $('pvf-ok').onclick=function(){ var mo=parseFloat(String($('pvf-m').value).replace(/\./g,'').replace(',','.')); if(!(mo>0)) return $('pvf-m').focus(); e.fecha=$('pvf-f').value||e.fecha; e.monto=r2(mo); e.motivo=$('pvf-t').value.trim()||e.motivo; B.log('Editó en el Panel: '+e.motivo+' · '+money(e.monto)+' · '+fCorta(e.fecha)); B.guardar('Movimiento del Panel actualizado'); refrescar(); }; };
     c.querySelectorAll('[data-pv-det]').forEach(function(x){ x.onclick=function(){ B.abrirDet(x.dataset.pvDet); }; });
@@ -30420,22 +30457,19 @@ button.lkrp-b:hover{border-color:#1E4E86}
     c.querySelectorAll('[data-pv-ok]').forEach(function(x){ x.onclick=function(){ var g=G[x.dataset.pvOk]; if(!g) return; var nota=prompt('¿Por qué no está en el extracto? (por ejemplo: pagado en efectivo, otra cuenta)',''); if(nota===null) return; ent(g).forEach(function(e){ e.concOk=true; e.concNota=nota; }); B.guardar('Cerrado'); refrescar(); }; });
     c.querySelectorAll('[data-pv-mok]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvMok); if(!m) return; var nota=prompt('¿Por qué no va en el Panel? (por ejemplo: traspaso, devolución del banco)',''); if(nota===null) return; m.panelOk=true; m.panelNota=nota; B.histo(m,'Cerrado en Panel vs extracto'+(nota?': '+nota:'')); B.guardar('Cerrado'); refrescar(); }; });
     c.querySelectorAll('[data-pv-link]').forEach(function(x){ x.onclick=function(){ var g=G[x.dataset.pvLink], m=B.mov(x.dataset.pvMov); if(!g||!m) return;
-      if(!g.ef&&g.fecha!==m.fecha){ if(g.pago){ g.pago.fecha=m.fecha; } ent(g).forEach(function(e){ e.fecha=m.fecha; }); }
+      if(!g.ef&&!g.res&&g.fecha!==m.fecha){ if(g.pago){ g.pago.fecha=m.fecha; } ent(g).forEach(function(e){ e.fecha=m.fecha; }); }
       m.panelIds=(m.panelIds||[]).concat([g.k]); B.histo(m,'Enlazado con el Panel: '+(g.motivo||'')); B.guardar('Enlazado'); refrescar(); }; });
     c.querySelectorAll('[data-pv-reg]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvReg); if(m) B.registrarPago(m,x.dataset.pvDep); }; });
-    c.querySelectorAll('[data-pv-add]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvAdd); if(!m||typeof agregarMovimientoDiario!=='function') return; var mot=m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||'Movimiento del banco');
-      if(!confirm('Agregar al Panel:\n'+(m.imp>0?'Ingreso':'Egreso')+' · '+fCorta(m.fecha)+' · '+money(Math.abs(m.imp))+'\n'+mot)) return;
-      var e=agregarMovimientoDiario(m.fecha,m.imp>0?'ingreso':'egreso','otro',mot,Math.abs(m.imp),{desdeBanco:m.id}); m.panelIds=(m.panelIds||[]).concat(['e:'+e.id]); B.histo(m,'Agregado al Panel financiero'); B.guardar('Agregado al Panel'); refrescar(); }; });
-    var depDe2=function(m){ return (m.deptos&&m.deptos.length===1)?m.deptos[0]:(m.sug&&m.sug.deptos&&m.sug.deptos.length===1?m.sug.deptos[0]:''); };
-    if($('pv-addall')) $('pv-addall').onclick=function(){ var L=SMv.filter(function(m){ return !SPv.some(function(x){ return x.pos===m; })&&!(m.tipo==='ingreso'&&depDe2(m)); });
+    c.querySelectorAll('[data-pv-add]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvAdd); if(!m||typeof agregarMovimientoDiario!=='function') return; agregar(m); B.guardar('Agregado al Panel'); refrescar(); }; });
+    c.querySelectorAll('[data-pv-adddif]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvAdddif), df=+x.dataset.pvDif; if(!m||!(df>0)) return; var mot=prompt('Concepto de los '+money(df)+' que faltan en el Panel:',(m.concepto||B.titulo(m.glosa||''))); if(mot===null) return; agregar(m,df,mot||undefined,true); B.guardar('Agregado al Panel'); refrescar(); }; });
+    if($('pv-addall')) $('pv-addall').onclick=function(){ var L=SMv.filter(function(m){ return !SPv.some(function(x){ return x.pos===m; }); }), Lk=SMv.filter(function(m){ return SPv.some(function(x){ return x.pos===m; }); });
       var ti=r2(L.filter(function(m){ return m.imp>0; }).reduce(function(a,m){ return a+m.imp; },0)), te=r2(L.filter(function(m){ return m.imp<0; }).reduce(function(a,m){ return a-m.imp; },0));
-      if(!L.length||typeof agregarMovimientoDiario!=='function') return; if(!confirm('Agregar al Panel '+L.length+' movimientos del extracto:\nIngresos '+money(ti)+' · Egresos '+money(te)+'\n\nCada uno entra al Reporte diario con su fecha, monto y concepto.')) return;
-      L.forEach(function(m){ var mot=m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||'Movimiento del banco'); var e=agregarMovimientoDiario(m.fecha,m.imp>0?'ingreso':'egreso','otro',mot,Math.abs(m.imp),{desdeBanco:m.id}); m.panelIds=(m.panelIds||[]).concat(['e:'+e.id]); B.histo(m,'Agregado al Panel financiero'); });
-      B.log('Agregó al Panel '+L.length+' movimientos del extracto'); B.guardar(L.length+' movimientos agregados al Panel'); refrescar(); };
-    if($('pv-linkall')) $('pv-linkall').onclick=function(){ var n=0; SPv.forEach(function(x){ var m=x.pos; if(!m||!SMv.some(function(z){ return z===m; })||(m.panelIds||[]).length) return;
-        if(!x.ef&&x.fecha!==m.fecha){ if(x.pago) x.pago.fecha=m.fecha; ent(x).forEach(function(e){ e.fecha=m.fecha; }); }
-        m.panelIds=[x.k]; B.histo(m,'Enlazado con el Panel: '+(x.motivo||'')); n++; });
-      B.guardar(n+' parejas enlazadas'); refrescar(); };
+      var tdf=r2(difF.reduce(function(a,o){ return a+r2(Math.abs(o.m.imp)-o.esp); },0));
+      if(!confirm('Pasar al Panel todo lo del extracto que falta:\n'+(L.length?L.length+' movimientos nuevos (ingresos '+money(ti)+' · egresos '+money(te)+')\n':'')+(Lk.length?Lk.length+' se enlazan con lo que ya está en el Panel\n':'')+(difF.length?difF.length+' depósitos con montos de más: se agregan '+money(tdf)+'\n':'')+'\nSi después registra el recibo de un depósito, el recibo lo reemplaza en el Panel (no se duplica).')) return;
+      L.forEach(function(m){ agregar(m); });
+      difF.forEach(function(o){ agregar(o.m,r2(Math.abs(o.m.imp)-o.esp),(o.m.concepto||B.titulo(o.m.glosa||''))+' · diferencia con el recibo',true); });
+      SPv.forEach(function(g){ var m=g.pos; if(!m||Lk.indexOf(m)<0||(m.panelIds||[]).length) return; if(!g.ef&&!g.res&&g.fecha!==m.fecha){ if(g.pago) g.pago.fecha=m.fecha; ent(g).forEach(function(e){ e.fecha=m.fecha; }); } m.panelIds=[g.k]; B.histo(m,'Enlazado con el Panel: '+(g.motivo||'')); });
+      B.log('Pasó al Panel '+L.length+' movimientos y enlazó '+Lk.length); B.guardar('Panel actualizado con el extracto'); refrescar(); };
     if($('pv-reabrir')) $('pv-reabrir').onclick=function(){ D.SP.forEach(function(x){ if(x.ok) ent(x).forEach(function(e){ delete e.concOk; }); }); D.SM.forEach(function(m){ delete m.panelOk; }); B.guardar(); B.pintar(); };
   };
 
@@ -31515,7 +31549,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228105244'; window.LUKA_BUILD=B;
+(function(){ var B='20261228110120'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
