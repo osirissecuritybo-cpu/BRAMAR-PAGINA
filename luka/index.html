@@ -28925,7 +28925,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       ['Garantías',['Garantías recibidas']],
       ['Cuotas y aportes',['Cuotas extraordinarias','Aportes para ascensores','Aportes para refacciones','Fondos de mantenimiento']],
       ['Financieros',['Intereses bancarios']],
-      ['Otros ingresos',['Otros ingresos','Ingresos sin identificar']],
+      ['Otros ingresos',['Otros ingresos','Tarjetas de acceso','Ingresos sin identificar']],
       ['Movimientos internos',['Traspaso entre cuentas propias']]],
     egreso:[
       ['Servicios básicos',['Electricidad (CRE)','Agua','Internet y telefonía']],
@@ -28945,7 +28945,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   };
   var CENTROS_BASE=['Administración general','Servicios básicos','Seguridad','Limpieza','Ascensores','Bombas y tanques','Cámaras CCTV','Iluminación','Refacciones','Piscina','Jardinería','Áreas sociales','Mantenimiento general'];
   /* reglas base: palabra clave + sentido del movimiento. Confianza moderada: siempre se confirman. */
-  var RB_VER='7';
+  var RB_VER='8';
   var R_BASE=[
     ['Expensas','ingreso','expensa|expensas|exp\\.|expens','Expensas','Expensas mensuales','',80],
     ['Recuperación de deuda','ingreso','deuda|mora|atrasad','Expensas','Recuperación de deudas','',65],
@@ -28960,6 +28960,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     ['Aporte ascensor','ingreso','ascensor','Cuotas y aportes','Aportes para ascensores','Ascensores',65],
     ['Aporte refacción','ingreso','refaccion','Cuotas y aportes','Aportes para refacciones','Refacciones',60],
     ['Intereses','ingreso','interes','Financieros','Intereses bancarios','',85],
+    ['Tarjeta de acceso','ingreso','tarjeta|tarjetas|targeta|targetas','Otros ingresos','Tarjetas de acceso','',92],
     ['CRE','egreso','\\bcre\\b|c\\.r\\.e|cooperativa rural de electrificacion|energia electrica','Servicios básicos','Electricidad (CRE)','Servicios básicos',85],
     ['Agua','egreso','saguapac|\\bagua\\b|cosaal|cospail|coopagual','Servicios básicos','Agua','Servicios básicos',80],
     ['Internet','egreso','internet|tigo|entel|\\bviva\\b|cotas|axs|wifi','Servicios básicos','Internet y telefonía','Servicios básicos',70],
@@ -29036,6 +29037,15 @@ button.lkrp-b:hover{border-color:#1E4E86}
       R_BASE.forEach(function(x){ var v=viejas[x[0]]; if(v&&v.editada) return;
         b.reglas.push({id:'rb_'+norm(x[0]).replace(/[^a-z0-9]+/g,'_'),nombre:x[0],origen:'base',activa:v?v.activa!==false:true,prio:50,tipo:x[1],todas:true,conds:[{campo:'concepto',op:'regex',v:x[2]}],set:{cat:x[3],sub:x[4],centro:x[5],proyecto:'',concepto:''},conf:x[6],usos:v&&v.usos?v.usos:[]}); });
       b.reglasVer=RB_VER; }
+    /* pago de tarjeta = compra de una tarjeta de acceso (las del ascensor): Otros ingresos, con la subcategoría de tarjetas que use el edificio */
+    if(!b.tarjVer){ var oi=(b.cats.ingreso||[]).filter(function(c){ return c.n==='Otros ingresos'; })[0]; if(!oi){ oi={n:'Otros ingresos',subs:['Otros ingresos']}; (b.cats.ingreso=b.cats.ingreso||[]).push(oi); }
+      var subT=oi.subs.filter(function(x){ return /tarjet|target/i.test(x); })[0]; if(!subT){ subT='Tarjetas de acceso'; oi.subs.push(subT); }
+      b.reglas.forEach(function(r){ if(r.origen==='base'&&r.nombre==='Tarjeta de acceso'&&!r.editada) r.set.sub=subT; });
+      var nT=0; b.movs.forEach(function(m){ if(m.tipo!=='ingreso'||m.anulado||m.pagoId||m.ref) return; var t=norm([m.glosa,m.desc].join(' ')); if(!/tarjet|target/.test(t)||/expens/.test(t)) return;
+        if(m.estado==='clasificado'||m.estado==='verificado'){ if(m.cat==='Otros ingresos'&&/tarjet|target/i.test(m.sub||'')) return; var ant=(m.cat||'')+(m.sub?' / '+m.sub:'');
+          m.cat='Otros ingresos'; m.sub=subT; if(!m.concepto||/expens/i.test(m.concepto)) m.concepto='Venta de tarjeta de acceso'+((m.deptos&&m.deptos[0])?' · Depto '+m.deptos[0]:''); B.histo(m,'Corregido: pago de tarjeta de acceso (antes '+(ant||'sin categoría')+')'); nT++; }
+        else { delete m.sug; } });
+      b.tarjVer=1; b.tarjCorregidos=nT; if(nT){ b.log.unshift({f:new Date().toISOString(),u:quien(),t:'Corrigió '+nT+' pagos de tarjeta de acceso a Otros ingresos / '+subT}); } }
     if(!Array.isArray(b.ajustes)) b.ajustes=[];
     if(!b.alias||typeof b.alias!=='object') b.alias={};
     if(!Array.isArray(b.log)) b.log=[];
@@ -31821,7 +31831,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228180447'; window.LUKA_BUILD=B;
+(function(){ var B='20261228182457'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
