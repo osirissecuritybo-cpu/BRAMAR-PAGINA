@@ -30414,6 +30414,11 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(m.ref&&/^r:/.test(m.ref)){ var x=G[m.ref]; if(x&&!usadoP[x.k]) L.push(x); }
       (m.panelIds||[]).forEach(function(k){ var x=G[k]; if(x&&!x.e.desdeBanco&&!usadoP[x.k]&&L.indexOf(x)<0) L.push(x); });
       if(L.length) unir(m,L,'enlazado'); });
+    /* depósitos enlazados a un recibo o reserva de un periodo anterior (efectivo cobrado antes y depositado después): ese dinero ya está en el Panel de su mes */
+    var ANT=[]; M=M.filter(function(m){ if(parDe[m.id]) return true; var rec=[];
+      if(m.pagoId) String(m.pagoId).split(',').forEach(function(pid){ var pg=pagoDe[pid]; if(pg&&!G['p:'+pid]&&!G['p:'+pid+'@'+m.fecha]) rec.push({no:pg.p.recibo_no||'',depto:pg.d.depto,fecha:pg.p.fecha||'',metodo:pg.p.metodo||'',ef:/efectivo/i.test(pg.p.metodo||'')}); });
+      if(!rec.length&&m.ref&&/^r:/.test(m.ref)){ var rv=resDe[m.ref.slice(2)]; if(rv&&!G[m.ref]) rec.push({no:'',res:1,depto:rv.depto||'',fecha:(rv.pago&&rv.pago.fecha)||rv.fecha||'',metodo:(rv.pago&&rv.pago.metodo)||'',ef:/efectivo/i.test((rv.pago&&rv.pago.metodo)||'')}); }
+      if(rec.length&&rec.every(function(x){ return x.fecha&&x.fecha<r[0]; })){ ANT.push({m:m,rec:rec}); return false; } return true; });
     /* 2) mismo tipo y mismo monto (con o sin garantía): misma fecha primero, después hasta 7 días */
     [0,7].forEach(function(tol){ M.forEach(function(m){ if(parDe[m.id]) return; var a=Math.abs(m.imp);
       var x=P.filter(function(x){ return !usadoP[x.k]&&x.tipo===m.tipo&&(Math.abs(x.monto-a)<0.01||(x.gar&&Math.abs(x.monto+x.gar-a)<0.01))&&(tol?dias(x.fecha,m.fecha)<=tol:x.fecha===m.fecha)&&(tol===0||x.res||x.ef); })[0];
@@ -30445,7 +30450,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       return !(Math.abs(o.esp-a)<0.01||o.conG)||(o.ms.length===1&&o.L.some(function(x){ return !x.ef&&!x.res&&x.fecha!==o.m.fecha; })); });
     var sum=function(L,f){ return r2(L.reduce(function(a,x){ return a+f(x); },0)); };
     var garB=sum(PAR.filter(function(o){ return o.conG; }),function(o){ return o.espG-o.esp; });
-    return {P:P,M:M,PAR:PAR,SP:SP,SM:SM,dif:dif,garB:garB,EXC:EXC,GAR:GAR,
+    return {P:P,M:M,PAR:PAR,SP:SP,SM:SM,dif:dif,garB:garB,EXC:EXC,GAR:GAR,ANT:ANT,
       tot:{pi:sum(P.filter(function(x){ return x.tipo==='ingreso'; }),function(x){ return x.monto; }),pe:sum(P.filter(function(x){ return x.tipo==='egreso'; }),function(x){ return x.monto; }),
            bi:sum(M.filter(function(m){ return m.imp>0; }),function(m){ return m.imp; }),be:sum(M.filter(function(m){ return m.imp<0; }),function(m){ return -m.imp; })}}; }
   B.panelVsExtracto=pvbDatos;
@@ -30474,6 +30479,9 @@ button.lkrp-b:hover{border-color:#1E4E86}
         if(df<=-0.01) return row(fCorta(o.m.fecha),cM(o.m),'Panel: '+o.L.map(function(x){ return esc(x.motivo||'')+' '+num(x.monto); }).join(' + ')+' · <i>el Panel tiene '+num(-df)+' de más: falta enlazar el otro depósito de ese recibo</i>',o.m.imp,bt('Abrir','data-pv-det="'+esc(o.m.id)+'"'),'mal');
         return row(fCorta(o.m.fecha),cM(o.m),'Panel: '+o.L.map(function(x){ return esc(x.motivo||'')+' '+num(x.monto); }).join(' + ')+(Math.abs(df)>=0.01?' · <i>falta '+num(df)+' en el Panel</i>':' · <i>otra fecha</i>'),o.m.imp,
           bt('Abrir','data-pv-det="'+esc(o.m.id)+'"')+(o.L.length===1&&!o.L[0].pagoId&&!o.L[0].res?bt('Igualar','data-pv-ed="'+esc(o.L[0].k)+'" data-pv-f="'+esc(o.m.fecha)+'" data-pv-m="'+a+'"',1):(Math.abs(df)>=0.01?bt('Agregar '+num(df),'data-pv-adddif="'+esc(o.m.id)+'" data-pv-dif="'+df+'"',1):'')),'mal'); }).join('')+'</div>';
+    if(D.ANT.length){ var antMal=D.ANT.filter(function(a){ return a.rec.some(function(x){ return !x.ef; }); });
+      h+='<details class="pv-d"'+(antMal.length?' open':'')+'><summary>Cobrado en un mes anterior, depositado en este · '+D.ANT.length+' · '+money(r2(D.ANT.reduce(function(s2,a){ return s2+Math.abs(a.m.imp); },0)))+'</summary><p class="pv-v">Ese dinero ya está en el Panel del mes en que se cobró. Aquí no se cuenta como ingreso.</p>'+D.ANT.map(function(a){ var x=a.rec[0];
+        return row(fCorta(a.m.fecha),cM(a.m),(x.res?'Reserva':'Recibo '+esc(a.rec.map(function(y){ return y.no; }).join(', ')))+(x.depto?' · Depto '+esc(x.depto):'')+' · cobrado el '+fCorta(x.fecha)+(x.metodo?' ('+esc(x.metodo)+')':'')+(a.rec.some(function(y){ return !y.ef; })?' · <i>no es efectivo: revise la fecha del recibo</i>':''),a.m.imp,bt('Abrir','data-pv-det="'+esc(a.m.id)+'"'),a.rec.some(function(y){ return !y.ef; })?'mal':''); }).join('')+'</details>'; }
     h+='<div class="pv-s"><h4>En el extracto, falta en el Panel<span>'+SMv.length+'</span>'+'</h4>'+
       (SMv.length?SMv.map(function(m){ var par=SPv.filter(function(x){ return x.pos===m; })[0], dep=depDe(m);
         if(par) return row(fCorta(m.fecha),cM(m),'En el Panel: '+esc(par.motivo||'')+' del '+fCorta(par.fecha),m.imp,bt('Enlazar','data-pv-link="'+esc(par.k)+'" data-pv-mov="'+esc(m.id)+'"',1)+bt('Abrir','data-pv-det="'+esc(m.id)+'"'));
@@ -31626,7 +31634,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228114645'; window.LUKA_BUILD=B;
+(function(){ var B='20261228115207'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
