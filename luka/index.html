@@ -6157,7 +6157,7 @@ function renderKPIs(monthData){
   try { const bs = doc.getElementById('bancoStrip'), X = monthData.banco;
     if (bs) { if (X) { const it = (a, b) => '<span>' + a + ' <b style="color:#fff;font-weight:600;">' + b + '</b></span>';
         bs.innerHTML = '<span style="color:#fff;font-weight:600;">Según el extracto del banco</span>' +
-          ((X.garIn || X.garOut) ? it('Garantías: entraron', fmtMoney(X.garIn)) + it('salieron', fmtMoney(X.garOut)) + '<span style="opacity:.7">no son ingreso ni gasto</span>' : '') +
+          ((X.garIn || X.garOut) ? it('Ingresos incluyen garantías', fmtMoney(X.garIn)) + it('Gastos incluyen garantías devueltas', fmtMoney(X.garOut)) : '') +
           (monthData.totalsPanel ? it('Expensas que corresponden a este mes', fmtMoney(monthData.totals.ingresoCobrado || 0)) : '');
         bs.classList.remove('hidden'); bs.style.display = 'flex'; }
       else { bs.classList.add('hidden'); bs.style.display = 'none'; bs.innerHTML = ''; } } } catch (e) {}
@@ -6479,12 +6479,12 @@ function renderIngresosBreakdown(monthData){
         if (fu <= fin) cust -= g; if (rt > 0.004 && fu.slice(0, 7) === k) { ret += rt; nT++; } }
       else H.forEach(h => { if (String(h.fecha).slice(0, 10) <= fin) cust -= (+h.monto || 0); }); });
     if (gb) { if (rec || dev || ret || cust > 0.005) { gb.classList.remove('hidden');
-        gb.innerHTML = '<p class="text-xs font-semibold mb-1.5" style="color:var(--ink-soft);">Garantías de áreas sociales <span style="font-weight:400;color:var(--ink-faint);">· no son ingreso ni gasto</span></p>' +
+        gb.innerHTML = '<p class="text-xs font-semibold mb-1.5" style="color:var(--ink-soft);">Garantías de áreas sociales <span style="font-weight:400;color:var(--ink-faint);">· entran y salen de la cuenta, están dentro de ingresos y gastos; no son del condominio</span></p>' +
           fila('Recibidas este mes' + (nR ? ' (' + nR + ')' : ''), rec, true) + fila('Devueltas este mes' + (nD ? ' (' + nD + ')' : ''), dev, true) + (ret > 0.004 ? fila('Retenido por descuentos' + (nT ? ' (' + nT + ')' : ''), ret, true) : '') + fila('En custodia al cierre del mes', Math.max(0, cust));
       } else { gb.classList.add('hidden'); gb.innerHTML = ''; } }
     /* cómo se llega de lo registrado en LUKA a lo que dice la cuenta */
     if (gb && monthData.banco && window.lkBanco && window.lkBanco.puente) { const PU = window.lkBanco.puente(k);
-      if (PU) { const lado = (n, X) => { const g = X.L.filter(x => x.id === 'gar' || x.id === 'garB').reduce((a, x) => a + x.v, 0); return '<p class="text-xs font-semibold mt-3 mb-1.5" style="color:var(--ink-soft);">' + n + '</p>' + fila('Registrado en LUKA', X.panel, true) + X.L.filter(x => x.id !== 'gar' && x.id !== 'garB').map(x => fila((x.id === 'res' ? '<span style="color:#B42318">' : '') + x.t + (x.id === 'res' ? '</span>' : ''), x.v, true)).join('') + fila('En la cuenta del banco, sin garantías', Math.round((X.banco - g) * 100) / 100); };
+      if (PU) { const lado = (n, X) => { const g = 0; return '<p class="text-xs font-semibold mt-3 mb-1.5" style="color:var(--ink-soft);">' + n + '</p>' + fila('Registrado en LUKA', X.panel, true) + X.L.map(x => fila((x.id === 'res' ? '<span style="color:#B42318">' : '') + x.t + (x.id === 'res' ? '</span>' : ''), x.v, true)).join('') + fila('En la cuenta del banco = Panel', Math.round((X.banco - g) * 100) / 100); };
         gb.classList.remove('hidden'); gb.innerHTML += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><p class="text-xs font-semibold" style="color:var(--ink-soft);">Del registro de LUKA a la cuenta <span style="font-weight:400;color:var(--ink-faint);">· el Panel muestra lo de la cuenta</span></p>' + lado('Ingresos', PU.ing) + lado('Gastos', PU.egr) + '</div>'; } }
   } catch (e) {}
   renderChart2b_DonutIngresos(cobrado, extra);
@@ -8060,7 +8060,7 @@ function panelDataMerged() {
         totals: { gastosFijos: 0, gastosMantenimiento: 0, ingresoEsperado: 0, ingresoCobrado: 0, ingresoMesActual: 0, ingresoMorosidad: 0, ingresoAdelantado: 0, ingresosExtra: 0, ingresoAscensor: 0, totalEgresos: 0, totalIngresos: 0, ganancia: 0 } }; });
     Object.keys(d.months || {}).forEach(k => { const X = R[k]; if (!X || X.parcial || !X.n) return; const M = d.months[k], T = M.totals || (M.totals = {});
       M.totalsPanel = Object.assign({}, T); M.banco = X;
-      T.totalIngresos = X.ing; T.totalEgresos = X.egr; T.ganancia = Math.round((X.ing - X.egr) * 100) / 100; }); } } catch (e) {}
+      T.totalIngresos = Math.round((X.ing + X.garIn) * 100) / 100; T.totalEgresos = Math.round((X.egr + X.garOut) * 100) / 100; T.ganancia = Math.round((T.totalIngresos - T.totalEgresos) * 100) / 100; }); } } catch (e) {}
   return d;
 }
 function panelDataMergedBase() {
@@ -31765,7 +31765,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228130516'; window.LUKA_BUILD=B;
+(function(){ var B='20261228172943'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
