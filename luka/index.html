@@ -3567,6 +3567,7 @@ img,video{max-width:100%;height:auto}
           <p id="heroCobradoSub" class="pf-tile-sub"></p>
         </div>
       </div>
+      <div id="bancoStrip" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12px;color:rgba(255,255,255,.78);"></div>
     </section>
 
     <!-- ============ ACORDEÓN 1 · INGRESOS ============ -->
@@ -6153,6 +6154,13 @@ function renderKPIs(monthData){
   const ingresos = monthData.totals.totalIngresos;
   const ganancia = ingresos - gastos;
 
+  try { const bs = doc.getElementById('bancoStrip'), X = monthData.banco;
+    if (bs) { if (X) { const it = (a, b) => '<span>' + a + ' <b style="color:#fff;font-weight:600;">' + b + '</b></span>';
+        bs.innerHTML = '<span style="color:#fff;font-weight:600;">Según el extracto del banco</span>' +
+          ((X.garIn || X.garOut) ? it('Garantías: entraron', fmtMoney(X.garIn)) + it('salieron', fmtMoney(X.garOut)) + '<span style="opacity:.7">no son ingreso ni gasto</span>' : '') +
+          (monthData.totalsPanel ? it('Expensas que corresponden a este mes', fmtMoney(monthData.totals.ingresoCobrado || 0)) : '');
+        bs.classList.remove('hidden'); bs.style.display = 'flex'; }
+      else { bs.classList.add('hidden'); bs.style.display = 'none'; bs.innerHTML = ''; } } } catch (e) {}
   animateMoney(doc.getElementById('kpiIngresos'), ingresos);
   animateMoney(doc.getElementById('kpiGastos'), gastos);
   animateMoney(doc.getElementById('kpiGanancia'), ganancia);
@@ -6466,6 +6474,10 @@ function renderIngresosBreakdown(monthData){
         gb.innerHTML = '<p class="text-xs font-semibold mb-1.5" style="color:var(--ink-soft);">Garantías de áreas sociales <span style="font-weight:400;color:var(--ink-faint);">· no son ingreso ni gasto</span></p>' +
           fila('Recibidas este mes' + (nR ? ' (' + nR + ')' : ''), rec, true) + fila('Devueltas este mes' + (nD ? ' (' + nD + ')' : ''), dev, true) + (ret > 0.004 ? fila('Retenido por descuentos' + (nT ? ' (' + nT + ')' : ''), ret, true) : '') + fila('En custodia al cierre del mes', Math.max(0, cust));
       } else { gb.classList.add('hidden'); gb.innerHTML = ''; } }
+    /* cómo se llega de lo registrado en LUKA a lo que dice la cuenta */
+    if (gb && monthData.banco && window.lkBanco && window.lkBanco.puente) { const PU = window.lkBanco.puente(k);
+      if (PU) { const lado = (n, X) => { const g = X.L.filter(x => x.id === 'gar' || x.id === 'garB').reduce((a, x) => a + x.v, 0); return '<p class="text-xs font-semibold mt-3 mb-1.5" style="color:var(--ink-soft);">' + n + '</p>' + fila('Registrado en LUKA', X.panel, true) + X.L.filter(x => x.id !== 'gar' && x.id !== 'garB').map(x => fila((x.id === 'res' ? '<span style="color:#B42318">' : '') + x.t + (x.id === 'res' ? '</span>' : ''), x.v, true)).join('') + fila('En la cuenta del banco, sin garantías', Math.round((X.banco - g) * 100) / 100); };
+        gb.classList.remove('hidden'); gb.innerHTML += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><p class="text-xs font-semibold" style="color:var(--ink-soft);">Del registro de LUKA a la cuenta <span style="font-weight:400;color:var(--ink-faint);">· el Panel muestra lo de la cuenta</span></p>' + lado('Ingresos', PU.ing) + lado('Gastos', PU.egr) + '</div>'; } }
   } catch (e) {}
   renderChart2b_DonutIngresos(cobrado, extra);
 }
@@ -8000,7 +8012,40 @@ function defaultMonthKey(months, keys){
 // verdad· y encima conserva lo que el usuario haya cargado directamente en el panel:
 // meses históricos que no están en el diario (p. ej. importados de un Excel del panel),
 // las notas de cada mes y las reclasificaciones de categoría (Fijos/Variable).
+/* El Panel cuadra con la cuenta: en los meses con extracto completo, ingresos y gastos son los del banco.
+   Las garantías entran y salen de la cuenta pero no son ingreso ni gasto: se muestran aparte. */
+function panelBancoMes() {
+  const b = DATA.banco; if (!b || !Array.isArray(b.movs) || !b.movs.length) return {};
+  const esInt = m => { try { if (window.lkBanco && window.lkBanco.esInterno) return window.lkBanco.esInterno(m); } catch (e) {} return /movimientos internos/i.test(m.cat || ''); };
+  const esGar = m => { const ct = m.cat || (m.sug && m.sug.cat) || '', sb = m.sub || (m.sug && m.sug.sub) || ''; return ct === 'Garantías' || (ct === 'Devoluciones' && /garant/i.test(sb + ' ' + (m.concepto || ''))) || (!ct && /devoluci[oó]n de garant/i.test((m.concepto || '') + ' ' + (m.glosa || ''))); };
+  const ult = k => { const y = +k.slice(0, 4), mo = +k.slice(5, 7); return k + '-' + String(new Date(y, mo, 0).getDate()).padStart(2, '0'); };
+  const R = {}, ctas = {}, RS = {}; (DATA.reservasSociales || []).forEach(r => { if (r && r.id) RS[r.id] = r; });
+  b.movs.forEach(m => { if (!m || m.anulado || !m.fecha) return; const k = String(m.fecha).slice(0, 7); const X = R[k] || (R[k] = { ing: 0, egr: 0, garIn: 0, garOut: 0, nGarIn: 0, nGarOut: 0, n: 0 }); (ctas[k] = ctas[k] || {})[m.cuenta || ''] = 1;
+    if (esInt(m)) return; const v = +m.imp || 0; X.n++;
+    if (esGar(m)) { if (v > 0) { X.garIn += v; X.nGarIn++; } else { X.garOut -= v; X.nGarOut++; } return; }
+    /* depósito de una reserva que trae alquiler + garantía juntos: la garantía va aparte */
+    if (v > 0 && m.ref && /^r:/.test(m.ref)) { const rv = RS[m.ref.slice(2)], g = rv ? +((rv.pago && rv.pago.garantia != null) ? rv.pago.garantia : rv.garantia) || 0 : 0;
+      if (g > 0 && v - g > -0.004) { const tot = rv.pago && rv.pago.total ? +rv.pago.total : 0; if (!tot || Math.abs(tot - v) < 0.01 || Math.abs(v - g) < 0.01) { X.garIn += g; X.nGarIn++; X.ing += v - g; return; } } }
+    if (v > 0) X.ing += v; else X.egr -= v; });
+  Object.keys(R).forEach(k => { const X = R[k], f0 = k + '-01', f1 = ult(k);
+    X.parcial = Object.keys(ctas[k]).some(c => !(b.extractos || []).some(e => (e.cuenta || '') === c && String(e.desde || '') <= f0 && String(e.hasta || '') >= f1));
+    ['ing', 'egr', 'garIn', 'garOut'].forEach(z => { X[z] = Math.round(X[z] * 100) / 100; }); });
+  return R;
+}
 function panelDataMerged() {
+  const d = panelDataMergedBase();
+  try { if ((DATA.config || {}).panelSegunBanco !== false) { const R = panelBancoMes();
+    const desde = (DATA.config || {}).panelDesde, MN = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    d.months = d.months || {};
+    Object.keys(R).forEach(k => { if (d.months[k] || R[k].parcial || !R[k].n || (desde && k < desde)) return;
+      d.months[k] = { key: k, year: +k.slice(0, 4), monthIdx: +k.slice(5, 7) - 1, monthName: MN[+k.slice(5, 7) - 1], items: [], nota: null, ingresosVariosItems: [], ingresosExpensaItems: [], ingresosAscensorItems: [], extraBlocks: [],
+        totals: { gastosFijos: 0, gastosMantenimiento: 0, ingresoEsperado: 0, ingresoCobrado: 0, ingresoMesActual: 0, ingresoMorosidad: 0, ingresoAdelantado: 0, ingresosExtra: 0, ingresoAscensor: 0, totalEgresos: 0, totalIngresos: 0, ganancia: 0 } }; });
+    Object.keys(d.months || {}).forEach(k => { const X = R[k]; if (!X || X.parcial || !X.n) return; const M = d.months[k], T = M.totals || (M.totals = {});
+      M.totalsPanel = Object.assign({}, T); M.banco = X;
+      T.totalIngresos = X.ing; T.totalEgresos = X.egr; T.ganancia = Math.round((X.ing - X.egr) * 100) / 100; }); } } catch (e) {}
+  return d;
+}
+function panelDataMergedBase() {
   const live = buildPanelData();
   const ov = DATA.panel_financiero;
   if (!ov || !ov.months || !Object.keys(ov.months).length) return live;
@@ -28632,7 +28677,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba .pv-d{margin:0 0 18px}
 #lba .pv-d summary{cursor:pointer;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#5B6B7F;font-weight:700;min-height:32px;display:flex;align-items:center}
 #lba .pv-n{font-size:12.5px;color:#8A97A8}
-#lba .pv-nota{font-size:12.5px;color:#5B6B7F;margin:-8px 0 16px;line-height:1.5}
+#lba .pu{border:1px solid #E3E8EF;border-radius:12px;padding:0;margin:12px 0;background:#fff}.pu>summary{cursor:pointer;list-style:none;padding:12px 14px;font-weight:600;color:#0B2440;display:flex;justify-content:space-between;gap:10px;min-height:44px;align-items:center;flex-wrap:wrap}.pu>summary::-webkit-details-marker{display:none}.pu>summary span{font-weight:400;font-size:12px;color:#5B6B7F}.pu-g{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 14px 14px}@media(max-width:760px){.pu-g{grid-template-columns:1fr}}.pu-r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #F0F3F7;font-size:13px;color:#0B2440}.pu-r span{min-width:0}.pu-r small{display:block;color:#7A8899;font-size:11.5px;margin-top:2px}.pu-r b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}.pu-t{font-weight:600;border-bottom:1px solid #D5DCE5}.pu-t b{font-weight:700}.pu-t:last-child{border-bottom:0;border-top:1px solid #D5DCE5}.pu-x{color:#B42318}.pv-nota{font-size:12.5px;color:#5B6B7F;margin:-8px 0 16px;line-height:1.5}
 #lba .pv-man{font-size:13px;color:#0B2440;background:#F5F8FF;border-left:3px solid #1F4FD1;padding:10px 12px;margin:0 0 14px;border-radius:0 8px 8px 0}
 @media(max-width:900px){#lba .pv-k{grid-template-columns:1fr}#lba .pv-k>div{border-right:0;border-bottom:1px solid #E3E8EF}#lba .pv-r{grid-template-columns:70px minmax(0,1fr) auto}#lba .pv-b{grid-column:2/-1;justify-content:flex-start}}
 /* caja chica vinculada */
@@ -29694,13 +29739,13 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if(!p) return '<small class="v n">Igual que el mes anterior</small>'; return '<small class="v '+(bueno?'b':'m')+'">'+(sube?'▲ +':'▼ ')+String(p).replace('.',',')+'% vs mes anterior</small>'; }
   function heroMes(){ var ms=mesesConDatos(); if(!ms.length) return ''; var k=S.per.modo==='mes'&&ms.indexOf(S.per.mes)>=0?S.per.mes:S.mesR&&ms.indexOf(S.mesR)>=0?S.mesR:ms[0]; S.mesR=k;
     var T=totMes(k), P=totMes(mesAnt(k)), varias=B.D().cuentas.length>1&&!S.f.cuenta, sd=varias?{ini:null,fin:null}:saldos(T.L);
-    var deficit=T.d<0, idx=ms.indexOf(k);
+    var deficit=T.d<0, idx=ms.indexOf(k), GX=null; try{ if(!S.f.cuenta&&typeof panelBancoMes==='function') GX=panelBancoMes()[k]||null; }catch(e){}
     var H=[]; for(var j=5;j>=0;j--) H.push(totMes(mesAnt(k,j))); var mx=Math.max.apply(null,H.map(function(h){ return Math.max(h.i,h.e); }).concat([1]));
     var MC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
     var graf='<div class="lba-h-g" aria-label="Ingresos y gastos de los últimos 6 meses">'+H.map(function(h){ var hi=h.i/mx*100, he=h.e/mx*100;
       return '<div class="col'+(h.k===k?' on':'')+'" title="'+mesTxt(h.k)+': ingresos '+num(h.i)+' · gastos '+num(h.e)+' · '+(h.d<0?'déficit ':'superávit ')+num(Math.abs(h.d))+'"><div class="bs"><i class="bi" style="height:'+hi.toFixed(1)+'%"></i><i class="be" style="height:'+he.toFixed(1)+'%"></i></div><span class="r '+(h.n?(h.d<0?'m':'b'):'n')+'">'+(h.n?(h.d<0?'−':'+')+Math.round(Math.abs(h.d)).toLocaleString('es-BO'):'–')+'</span><span class="mm">'+MC[+h.k.slice(5,7)-1]+'</span></div>'; }).join('')+'</div>';
     return '<section class="lba-hero"><div class="lba-h-top"><div><span class="lba-h-k">Resumen del mes</span><h3>'+B.titulo(mesTxt(k))+'</h3></div><div class="lba-h-nav"><button type="button" data-hm="'+(ms[idx+1]||'')+'"'+(ms[idx+1]?'':' disabled')+' aria-label="Mes anterior">‹</button><button type="button" data-hm="'+(ms[idx-1]||'')+'"'+(idx>0?'':' disabled')+' aria-label="Mes siguiente">›</button></div></div>'+
-      '<div class="lba-h-t cinco"><div class="sal"><span>Saldo inicial del mes</span><b>'+(sd.ini==null?'–':money(sd.ini))+'</b><small class="v n">'+(varias?'Elija una cuenta para ver el saldo':'Con lo que empezó la cuenta en '+B.MES[+k.slice(5,7)-1])+'</small></div><div><span>Ingresos del mes</span><b>'+money(T.i)+'</b>'+varia(T.i,P.i,false)+'</div><div><span>Gastos del mes</span><b>'+money(T.e)+'</b>'+varia(T.e,P.e,true)+'</div>'+
+      '<div class="lba-h-t cinco"><div class="sal"><span>Saldo inicial del mes</span><b>'+(sd.ini==null?'–':money(sd.ini))+'</b><small class="v n">'+(varias?'Elija una cuenta para ver el saldo':'Con lo que empezó la cuenta en '+B.MES[+k.slice(5,7)-1])+'</small></div><div><span>Ingresos del mes</span><b>'+money(T.i)+'</b>'+varia(T.i,P.i,false)+(GX&&GX.garIn>0.004?'<small class="v n" style="display:block;margin-top:4px">Incluye '+money(GX.garIn)+' de garantías</small>':'')+'</div><div><span>Gastos del mes</span><b>'+money(T.e)+'</b>'+varia(T.e,P.e,true)+(GX&&GX.garOut>0.004?'<small class="v n" style="display:block;margin-top:4px">Incluye '+money(GX.garOut)+' de garantías devueltas</small>':'')+'</div>'+
       '<div class="res '+(deficit?'def':'sup')+'"><span>'+(deficit?'Déficit del mes':T.d?'Superávit del mes':'Resultado del mes')+'</span><b>'+(deficit?'−':T.d?'+':'')+money(Math.abs(T.d))+'</b><small class="v n">'+(T.i?(deficit?'Se gastó '+Math.round(T.e/T.i*100)+'% de lo que ingresó':'Se ahorró '+Math.round(T.d/T.i*100)+'% de lo que ingresó'):(T.e?'Sin ingresos en el mes':''))+'</small></div>'+
       '<div class="sal"><span>Saldo al cierre del mes</span><b>'+(sd.fin==null?'–':money(sd.fin))+'</b><small class="v n">'+(varias?'Elija una cuenta para ver el saldo':sd.ini!=null&&sd.fin!=null?(Math.abs(r2(sd.ini+T.i-T.e)-sd.fin)<0.01?'Saldo inicial + ingresos − gastos':'No cuadra por '+money(r2(sd.ini+T.i-T.e-sd.fin))):'')+'</small></div></div>'+
       '<div class="lba-h-gw"><div class="lba-h-ley"><span><i class="bi"></i>Ingresos</span><span><i class="be"></i>Gastos</span><span>Abajo: superávit (+) o déficit (−)</span></div>'+graf+'</div></section>'; }
@@ -30417,7 +30462,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var cub={}; b.movs.forEach(function(m){ if(m.pagoId||m.ref) cub[m.id]=1; });
     var D=DATA.diario||[], L=D.filter(function(e){ return !(e.desdeBanco&&!e.complemento&&cub[e.desdeBanco]&&(n++,true)); }); if(n){ DATA.diario=L; b.movs.forEach(function(m){ if(cub[m.id]&&m.panelIds) m.panelIds=m.panelIds.filter(function(k){ return !/^e:/.test(k)||L.some(function(e){ return 'e:'+e.id===k; }); }); }); }
     return n; }
-  function pvbDatos(){ var r=B.rango(), c=S.f.cuenta, b=B.D();
+  function pvbDatos(rg){ var r=rg||B.rango(), c=S.f.cuenta, b=B.D();
     var DI0=(DATA.diario||[]).filter(function(e){ var f=String(e.fecha||''); return f>=r[0]&&f<=r[1]&&!e.hist&&!e.origenPanel&&(+e.monto||0)>0; }), DI=DI0.filter(function(e){ return !e.excluidoPanel; }), EXC=DI0.filter(function(e){ return e.excluidoPanel; });
     var pagoDe={}; (DATA.deptos||[]).forEach(function(d){ (d.pagos_registrados||[]).forEach(function(p){ pagoDe[p.id]={p:p,d:d}; }); });
     var resDe={}; (DATA.reservasSociales||[]).forEach(function(z){ resDe[z.id]=z; });
@@ -30481,6 +30526,34 @@ button.lkrp-b:hover{border-color:#1E4E86}
       tot:{pi:sum(P.filter(function(x){ return x.tipo==='ingreso'; }),function(x){ return x.monto; }),pe:sum(P.filter(function(x){ return x.tipo==='egreso'; }),function(x){ return x.monto; }),
            bi:sum(M.filter(function(m){ return m.imp>0; }),function(m){ return m.imp; }),be:sum(M.filter(function(m){ return m.imp<0; }),function(m){ return -m.imp; })}}; }
   B.panelVsExtracto=pvbDatos;
+  /* puente del Panel financiero (expensas por el mes que pagan) al banco (dinero que entró y salió) en un mes */
+  B.puente=function(k){ if(typeof panelDataMerged!=='function') return null; var PM=null; try{ PM=(typeof panelDataMergedBase==='function'?panelDataMergedBase():panelDataMerged()).months[k]; }catch(e){} if(!PM||!PM.totals) return null;
+    var D=pvbDatos([k+'-01',k+'-31']), T=PM.totals, man=!!(((DATA.panel_financiero||{}).manualMonths||{})[k]);
+    var sm=function(L,f){ return r2(L.reduce(function(a,x){ return a+f(x); },0)); }, de=function(tp){ return function(x){ return x.tipo===tp; }; };
+    var lado=function(tp){ var I=tp==='ingreso', L=[], pf=r2(I?(T.totalIngresos||0):(T.totalEgresos||0)), P=D.P.filter(de(tp)), pc=sm(P,function(x){ return x.monto; });
+      var add=function(id,t,v,nota){ if(Math.abs(v)>=0.01) L.push({id:id,t:t,v:r2(v),nota:nota||''}); };
+      if(I&&!man){ var expC=sm(P.filter(function(x){ return x.cat==='expensa'; }),function(x){ return x.monto; }), aj=r2(expC-(T.ingresoCobrado||0));
+        add('dev',aj>0?'Expensas cobradas este mes que son de otros meses':'Expensas de este mes que se cobraron en otros meses',aj,'El Panel pone cada pago en el mes que paga (adelantos y mora van a su mes). El banco, el día que entró.');
+        add('otr','Otros registros del Panel que no están en el Reporte diario',r2(pc-(pf+aj)),''); }
+      else add(man?'man':'otr',man?'El Panel de este mes está cargado a mano (Excel)':'Registros del Panel que no están en el Reporte diario',r2(pc-pf),man?'«Rehacer el Panel con el extracto» lo pasa a los movimientos reales.':'');
+      var SPe=D.SP.filter(de(tp)), ef=SPe.filter(function(x){ return x.ef; }), nb=SPe.filter(function(x){ return !x.ef; });
+      add('ef',I?'Efectivo cobrado que no se depositó en el mes':'Pagado en efectivo o caja chica (no salió del banco)',-sm(ef,function(x){ return x.monto; }),I?'Lo tiene quien recibe el efectivo (el presidente o tesorero) hasta que lo deposita.':'');
+      add('spb','Está en el Panel y no en el extracto',-sm(nb,function(x){ return x.monto; }),'');
+      var gB=I?r2(D.garB||0):0; add('dif','Diferencias en depósitos ya enlazados',r2(sm(D.PAR.filter(function(o){ return o.m.tipo===tp; }),function(o){ return r2(o.imp-o.esp); })-gB),'');
+      add('garB','Garantías cobradas junto con el alquiler (no son ingreso)',gB,'');
+      add('sm','Está en el extracto y no en el Panel',sm(D.SM.filter(de(tp)),function(m){ return Math.abs(m.imp); }),'');
+      add('ant',I?'Efectivo de meses anteriores depositado en este mes':'Pagos de meses anteriores que salieron en este mes',sm(D.ANT.filter(function(a){ return a.m.tipo===tp; }),function(a){ return Math.abs(a.m.imp); }),I?'Ya está en el Panel del mes en que se cobró.':'');
+      add('gar',I?'Garantías depositadas (no son ingreso)':'Devoluciones de garantía (no son gasto)',sm(D.GAR.filter(de(tp)),function(m){ return Math.abs(m.imp); }),'');
+      var bk=r2(D.M.concat(D.GAR,D.ANT.map(function(a){ return a.m; })).filter(de(tp)).reduce(function(a,m){ return a+Math.abs(m.imp); },0)), su=r2(pf+L.reduce(function(a,x){ return a+x.v; },0));
+      add('res','Sin explicar',r2(bk-su),'');
+      return {panel:pf,banco:bk,L:L}; };
+    return {k:k,ing:lado('ingreso'),egr:lado('egreso'),man:man}; };
+  function puenteHTML(PU){ var lado=function(n,X,nb){ return '<div class="pu-c"><div class="pu-r pu-t"><span>'+n+' en el Panel financiero</span><b>'+money(X.panel)+'</b></div>'+
+        X.L.map(function(x){ return '<div class="pu-r'+(x.id==='res'?' pu-x':'')+'"><span>'+esc(x.t)+(x.nota?'<small>'+esc(x.nota)+'</small>':'')+'</span><b>'+(x.v>0?'+ ':'− ')+num(Math.abs(x.v))+'</b></div>'; }).join('')+
+        '<div class="pu-r pu-t"><span>'+nb+' en el banco</span><b>'+money(X.banco)+'</b></div></div>'; };
+    var ok=!PU.ing.L.some(function(x){ return x.id==='res'; })&&!PU.egr.L.some(function(x){ return x.id==='res'; });
+    return '<details class="pu"'+((Math.abs(PU.ing.panel-PU.ing.banco)>=0.01||Math.abs(PU.egr.panel-PU.egr.banco)>=0.01)?' open':'')+'><summary>Del Panel financiero al banco · '+esc(mesTxt(PU.k))+'<span>'+(ok?'Toda la diferencia está explicada':'Hay una parte sin explicar')+'</span></summary><div class="pu-g">'+lado('Ingresos',PU.ing,'Ingresos')+lado('Gastos',PU.egr,'Gastos')+'</div></details>'; }
+  B.puenteHTML=puenteHTML;
   PANT.pvb=function(c){ var b=B.D(); if(!b.movs.length){ c.innerHTML='<div class="lba-empty"><b>Sin extractos</b>Importe un extracto para compararlo con el Panel financiero.</div>'; return; }
     if(pvbLimpiar()){ try{ B.guardar(); if(typeof refreshPanelIfOpen==='function') refreshPanelIfOpen(); }catch(e){} }
     var D=pvbDatos(), t=D.tot, SPv=D.SP.filter(function(x){ return !x.ok; }), SPef=SPv.filter(function(x){ return x.ef; }), SPb=SPv.filter(function(x){ return !x.ef; }), SMv=D.SM.filter(function(m){ return !m.panelOk; });
@@ -30497,8 +30570,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var dIn=r2(t.pi-t.bi+D.garB-efI), dEg=r2(t.pe-t.be-efE);
     var kp=function(n,p,e,d,nota){ return '<div><span>'+n+'</span><b>'+money(p)+'</b><small>Panel</small><b>'+money(e)+'</b><small>Extracto</small><em class="'+(Math.abs(d)<0.01?'ok':'mal')+'">'+(Math.abs(d)<0.01?'Cuadra':'Falta cuadrar '+(d>0?'+':'−')+num(Math.abs(d)))+(nota?'<small> · '+nota+'</small>':'')+'</em></div>'; };
     var nI=[D.garB>0.005?num(D.garB)+' de garantías':'',efI>0.005?num(efI)+' en efectivo':''].filter(Boolean).join(' y '), nE=efE>0.005?num(efE)+' en efectivo':'';
-    var notaPF=''; try{ if(S.per.modo==='mes'&&typeof panelDataMerged==='function'){ var PM=panelDataMerged().months[S.per.mes]; if(PM&&PM.totals){ var pfI=r2(PM.totals.totalIngresos||0), pfE=r2(PM.totals.totalEgresos||0);
-      if(Math.abs(pfI-t.pi)>=0.01||Math.abs(pfE-t.pe)>=0.01) notaPF='<p class="pv-nota">En el Panel financiero, '+esc(mesTxt(S.per.mes))+' muestra ingresos '+money(pfI)+' y gastos '+money(pfE)+'. La diferencia con esta comparación es porque el Panel cuenta las expensas en el mes que pagan (devengado: un pago de julio hecho en octubre cuenta en julio) y aquí se compara por la fecha en que entró el dinero al banco.</p>'; } } }catch(e){}
+    var notaPF=''; try{ if(S.per.modo==='mes'){ var PU=B.puente(S.per.mes); if(PU) notaPF=puenteHTML(PU); } }catch(e){}
     var h=(manM.length?'<p class="pv-man">El Panel tiene '+(manM.length===1?'el mes '+esc(mesTxt(manM[0])):manM.length+' meses ('+manM.map(function(k){ return esc(mesTxt(k)); }).join(', ')+')')+' cargado a mano (Excel). Ahí el Panel muestra esos números, no los del Reporte diario ni del extracto. «Rehacer el Panel con el extracto» lo pasa a calcular con los movimientos reales.</p>':'')+'<div class="pv-k">'+kp('Ingresos',t.pi,t.bi,dIn,nI?'ya descuenta '+nI:'')+kp('Egresos',t.pe,t.be,dEg,nE?'ya descuenta '+nE:'')+'<div class="pv-st"><b class="'+(pend?'mal':'ok')+'">'+(pend?pend+' por revisar':'Todo cuadra')+'</b><small>'+D.PAR.length+' coinciden</small>'+((SMv.length||difF.length||difS.length||difD.length||SPb.length||manM.length)?bt('Rehacer el Panel con el extracto','id="pv-addall"',1):'')+'</div></div>'+notaPF;
     if(D.dif.length) h+='<div class="pv-s"><h4>Otro monto u otra fecha<span>'+D.dif.length+'</span></h4>'+D.dif.map(function(o){ var a=o.imp, df=r2(a-o.esp);
         if(o.partes) return row(fCorta(o.m.fecha),cM(o.m),'Recibo '+esc(o.L[0].pago.recibo_no||'')+' de '+num(o.partes.totP)+' pagado en '+o.partes.deps.length+' depósitos: '+o.partes.deps.map(function(m){ return fCorta(m.fecha)+' '+num(Math.abs(m.imp)); }).join(' + ')+(o.partes.ok?'':' · <i>los depósitos suman '+num(o.partes.tot)+'</i>'),o.m.imp,
@@ -31661,7 +31733,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228121506'; window.LUKA_BUILD=B;
+(function(){ var B='20261228122601'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
