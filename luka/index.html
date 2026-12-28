@@ -31499,7 +31499,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228104556'; window.LUKA_BUILD=B;
+(function(){ var B='20261228104904'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
@@ -31766,9 +31766,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
   function hoyTxt(){ var d=new Date(), M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; return d.getDate()+' de '+M[d.getMonth()]+' de '+d.getFullYear(); }
   function cargar(src){ return new Promise(function(res){ if(!src) return res(null); var im=new Image(); im.onload=function(){ res(im); }; im.onerror=function(){ res(null); }; im.src=src; }); }
   function propDe(d){ try{ var B=window.lkBanco; if(B&&B.deptos){ var x=B.deptos().filter(function(z){ return String(z.depto)===String(d.depto); })[0]; if(x&&x.prop) return x.prop; } }catch(e){} return d.propietario||d.owner||''; }
-  function filas(d){ var F=[];
-    (d.meses_adeudados||[]).slice().sort(function(a,b){ var MS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; return ((+a.anio)*12+MS.indexOf(String(a.mes).toLowerCase()))-((+b.anio)*12+MS.indexOf(String(b.mes).toLowerCase())); })
-      .forEach(function(m){ F.push({t:'Expensas '+String(m.mes).toLowerCase()+' '+m.anio,m:+m.monto||0}); });
+  var MS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function filas(d){ var F=[], ML=(d.meses_adeudados||[]).slice().sort(function(a,b){ return ((+a.anio)*12+MS.indexOf(String(a.mes).toLowerCase()))-((+b.anio)*12+MS.indexOf(String(b.mes).toLowerCase())); });
+    if(ML.length<=10) ML.forEach(function(m){ F.push({t:'Expensas '+String(m.mes).toLowerCase()+' '+m.anio,m:+m.monto||0}); });
+    else { /* deuda larga: una fila por año, con el rango de meses */
+      var G={}, ord=[]; ML.forEach(function(m){ var a=String(m.anio); if(!G[a]){ G[a]=[]; ord.push(a); } G[a].push(m); });
+      ord.forEach(function(a){ var L=G[a], tot=L.reduce(function(s,m){ return s+(+m.monto||0); },0), p=String(L[0].mes).toLowerCase(), u=String(L[L.length-1].mes).toLowerCase();
+        F.push({t:'Expensas '+a+' · '+(L.length===1?p:(L.length===12?'todo el año':p+' a '+u))+' ('+L.length+(L.length===1?' mes':' meses')+')',m:tot}); }); }
+    F.meses=ML.length; F.desde=ML.length?(String(ML[0].mes).toLowerCase()+' '+ML[0].anio):'';
     if((+d.ascensor_debt||0)>0.005) F.push({t:'Cuota extraordinaria ascensor',m:+d.ascensor_debt});
     (d.cargos_extra||[]).forEach(function(c){ if((+c.monto||0)>0.005) F.push({t:c.nombre||'Otro cargo',m:+c.monto}); });
     return F; }
@@ -31777,8 +31782,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var C=DATA.config||{}, F=filas(d), total=F.reduce(function(a,f){ return a+f.m; },0);
     var MAXF=14, vis=F, resto=null; if(F.length>MAXF){ vis=F.slice(0,MAXF-1); var R=F.slice(MAXF-1); resto={t:'y '+R.length+' conceptos más',m:R.reduce(function(a,f){ return a+f.m; },0)}; }
     var logo=await cargar(typeof window.brandLogo==='function'?window.brandLogo():C.logo), qr=await cargar(C.qr||'');
-    var ed=C.nombreEdificio||'Condominio', W=1080, P=64, rowH=58;
-    var nLp=1+(C.cuentaBanco?1:0)+(C.cuentaNumero?1:0)+(C.cuentaTitular?1:0)+(C.cuentaNit?1:0), hPago=(C.cuentaNumero||C.cuentaBanco||qr)?Math.max(qr?300:0,100+nLp*42):0, H=P+150+40+150+30+60+(vis.length+(resto?1:0))*rowH+20+130+(hPago?hPago+30:0)+90;
+    var ed=C.nombreEdificio||'Condominio', W=1080, P=64, rowH=58, extraT=(F.meses>1?38:0);
+    var nLp=1+(C.cuentaBanco?1:0)+(C.cuentaNumero?1:0)+((C.cuentaTipo||C.cuentaMoneda)?1:0)+(C.cuentaTitular?1:0)+(C.cuentaNit?1:0), hPago=(C.cuentaNumero||C.cuentaBanco||qr)?Math.max(qr?360:0,100+nLp*42):0, H=P+150+40+150+extraT+30+60+(vis.length+(resto?1:0))*rowH+20+130+(hPago?hPago+30:0)+90;
     var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var x=cv.getContext('2d');
     var FN='"Inter","Segoe UI",Arial,sans-serif';
     x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.fillStyle=AZ; x.fillRect(0,0,W,10);
@@ -31791,6 +31796,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     x.fillStyle=AZ2; x.font='700 24px '+FN; x.fillText('ESTADO DE DEUDA',P,y+10);
     x.fillStyle=AZ; x.font='800 64px '+FN; x.fillText('Depto '+d.depto,P,y+84);
     var pr=propDe(d); x.fillStyle=GR; x.font='400 26px '+FN; texto(x,(pr?pr+' · ':'')+'al '+hoyTxt(),P,y+126,W-2*P);
+    if(F.meses>1){ x.fillStyle=F.meses>=3?'#B42318':AZ2; x.font='600 24px '+FN; texto(x,F.meses+' meses de expensas pendientes, desde '+F.desde,P,y+164,W-2*P); y+=38; }
     y+=150+30;
     /* tabla */
     x.fillStyle=AZ; x.fillRect(P,y,W-2*P,52); x.fillStyle='#fff'; x.font='700 20px '+FN; x.fillText('CONCEPTO',P+22,y+33); x.textAlign='right'; x.fillText('MONTO',W-P-22,y+33); x.textAlign='left'; y+=52+8;
@@ -31804,11 +31810,12 @@ button.lkrp-b:hover{border-color:#1E4E86}
     y+=110+20;
     /* datos para pagar */
     if(hPago){ y+=10; x.strokeStyle=LN; x.lineWidth=2; x.strokeRect(P,y,W-2*P,hPago);
-      var tx=P+30, maxT=(qr?W-2*P-320:W-2*P-60); x.fillStyle=AZ2; x.font='700 22px '+FN; x.fillText('DATOS PARA PAGAR',tx,y+50);
-      var L=[]; if(C.cuentaBanco) L.push(['Banco',C.cuentaBanco]); if(C.cuentaNumero) L.push(['Cuenta',C.cuentaNumero+(C.cuentaTipo?' · '+C.cuentaTipo:'')+(C.cuentaMoneda?' · '+C.cuentaMoneda:'')]); if(C.cuentaTitular) L.push(['Titular',C.cuentaTitular]); if(C.cuentaNit) L.push(['NIT / CI',C.cuentaNit]);
+      var tx=P+30, maxT=(qr?W-2*P-360:W-2*P-60); x.fillStyle=AZ2; x.font='700 22px '+FN; x.fillText('DATOS PARA PAGAR',tx,y+50);
+      var L=[]; if(C.cuentaBanco) L.push(['Banco',C.cuentaBanco]); if(C.cuentaNumero) L.push(['Cuenta',C.cuentaNumero]); if(C.cuentaTipo||C.cuentaMoneda) L.push(['Tipo',[C.cuentaTipo,C.cuentaMoneda].filter(Boolean).join(' · ')]); if(C.cuentaTitular) L.push(['Titular',C.cuentaTitular]); if(C.cuentaNit) L.push(['NIT / CI',C.cuentaNit]);
       L.push(['Glosa','Depto '+d.depto]);
       L.forEach(function(l,i){ x.fillStyle=GR; x.font='400 23px '+FN; x.fillText(l[0],tx,y+100+i*42); x.fillStyle=AZ; x.font='600 25px '+FN; texto(x,l[1],tx+140,y+100+i*42,maxT-140); });
-      if(qr){ var q=hPago-60; x.drawImage(qr,W-P-30-q,y+30,q,q); }
+      if(qr){ var q=Math.min(270,hPago-90), qx=W-P-30-q; x.fillStyle='#fff'; x.fillRect(qx-8,y+22,q+16,q+16); x.drawImage(qr,qx,y+30,q,q); x.fillStyle=AZ2; x.font='700 20px '+FN; x.textAlign='center'; x.fillText('ESCANEE PARA PAGAR',qx+q/2,y+30+q+30); x.textAlign='left'; }
+      else { x.fillStyle=GR; x.font='italic 400 19px '+FN; }
       y+=hPago+30; }
     /* pie */
     x.fillStyle=GR; x.font='400 21px '+FN; x.textAlign='center'; texto(x,'Si ya pagó, envíe su comprobante a la administración. Gracias.',W/2,y+30,W-2*P); x.fillStyle=AZ; x.font='600 21px '+FN; texto(x,'Administración · '+ed,W/2,y+64,W-2*P); x.textAlign='left';
