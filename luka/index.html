@@ -28945,7 +28945,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
   };
   var CENTROS_BASE=['Administración general','Servicios básicos','Seguridad','Limpieza','Ascensores','Bombas y tanques','Cámaras CCTV','Iluminación','Refacciones','Piscina','Jardinería','Áreas sociales','Mantenimiento general'];
   /* reglas base: palabra clave + sentido del movimiento. Confianza moderada: siempre se confirman. */
-  var RB_VER='9';
+  var RB_VER='10';
   var R_BASE=[
     ['Expensas','ingreso','expensa|expensas|exp\\.|expens','Expensas','Expensas mensuales','',80],
     ['Recuperación de deuda','ingreso','deuda|mora|atrasad','Expensas','Recuperación de deudas','',65],
@@ -28985,7 +28985,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     ['Pintura','egreso','pintura|pintor','Instalaciones y obras','Pintura','Refacciones',65],
     ['Albañilería','egreso','albañil|albanil','Instalaciones y obras','Albañilería','Refacciones',65],
     ['Refacciones','egreso','refaccion|remodelacion','Instalaciones y obras','Refacciones','Refacciones',65],
-    ['Gastos de oficina','egreso','articulos (para )?(la )?administracion|oficina|papeleria|utiles de escritorio|fotocopia|impresion','Gastos administrativos','Gastos administrativos','Administración general',65],
+    ['Gastos de oficina','egreso','articulos (para )?(la )?administracion|oficina|papeleria|utiles de escritorio|fotocopia|impresion|imprenta|talonario|recibos|facturero|sello|tinta|toner|archivador|carpeta','Gastos administrativos','Gastos administrativos','Administración general',65],
     ['Materiales','egreso','material|cemento|ferreteria|arena|ladrillo|ceramica','Materiales y equipos','Materiales de construcción','Refacciones',60],
     ['Herramientas','egreso','herramienta','Materiales y equipos','Herramientas','Mantenimiento general',65],
     ['Extintores','egreso','extintor|extinguidor|contra incendio|incendio|serviplus','Seguridad','Extintores y seguridad contra incendios','Mantenimiento general',85],
@@ -30222,7 +30222,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
         '<dl class="lba-comp-d"><dt>Verificado</dt><dd>'+esc(vf.d||vf.t||'Sí')+'</dd>'+((m.deptos||[]).length?'<dt>Depto</dt><dd>'+esc(m.deptos.join(', '))+'</dd>':'')+(m.periodo?'<dt>Periodo</dt><dd>'+esc(mesTxt(m.periodo))+'</dd>':'')+(m.comprobante?'<dt>Comprobante</dt><dd>'+esc(m.comprobante)+'</dd>':'')+(m.clasif&&m.clasif.f?'<dt>Confirmado</dt><dd>'+fCorta(m.clasif.f.slice(0,10))+(m.clasif.u?' · '+esc(m.clasif.u):'')+'</dd>':'')+'</dl>'+
         '<button type="button" class="btn" id="lba-edcl">Editar la clasificación</button></section>':'')+
       (COMP?'':'<section class="lba-sug'+(s.cat?'':' vacia')+'"><h4>Sugerencia'+(s.cat?' · '+s.conf+'% de confianza':'')+'</h4>'+(s.cat?'<p><b>'+esc(s.cat)+(s.sub?' / '+esc(s.sub):'')+'</b>'+(s.concepto?' · '+esc(s.concepto):'')+'</p>':'')+
-        '<ul>'+s.expl.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>'+(s.cat||s.deptos.length?'<button type="button" class="btn" id="lba-usug">Usar la sugerencia</button>':'')+
+        '<ul>'+s.expl.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>'+(s.cat||s.deptos.length||s.concepto||s.comprobante?'<button type="button" class="btn" id="lba-usug">Usar la sugerencia</button>'+(!s.cat?'<p style="font-size:12px;color:#5B6B7F;margin:6px 0 0">Completa el concepto y el enlace; elija la categoría.</p>':''):'')+
         (function(){ var v=verif(m); if(v.k!=='fecha'||!v.x) return ''; return ' <button type="button" class="btn primary" id="lba-fixf">Corregir la fecha del recibo '+esc(v.x.p.recibo_no)+'</button><p class="lba-mut" style="margin:6px 0 0">El recibo dice '+B.fCorta(String(v.x.p.fecha).slice(0,10))+' y el banco '+B.fCorta(m.fecha)+'. Manda la fecha del extracto: se abre el recibo con esa fecha para que la guarde.</p>'; })()+
         (puedeRegistrar(m)?' <button type="button" class="btn primary" id="lba-regp">Registrar el pago en LUKA</button><p class="lba-mut" style="margin:6px 0 0">Abre el formulario de pago del depto '+esc(depDe(m))+' con el importe, la fecha y el método del banco. Al volver aquí, el depósito se enlaza solo con el recibo.</p>':'')+'</section>')+
       posiblesHTML(m)+regHTML(m)+ccHTML(m)+(B.compsHTML?B.compsHTML(m):'')+
@@ -30262,7 +30262,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if($('lba-usug')) $('lba-usug').onclick=function(){ if(s.tipo&&s.tipo!==$('d-tipo').value){ $('d-tipo').value=s.tipo; $('d-tipo').onchange(); }
       if(s.cat){ $('d-cat').value=s.cat; $('d-sub').dataset.v=s.sub||''; subs(); } if(s.proyecto) $('d-proy').value=s.proyecto; if(s.centro){ $('d-cc').value=s.centro; ccAuto=s.centro; }
       if(s.concepto&&!$('d-con').value) $('d-con').value=s.concepto; if(s.deptos.length&&!$('d-dep').value) $('d-dep').value=s.deptos.join(', '); if(s.bloque&&!$('d-blq').value) $('d-blq').value=s.bloque;
-      if(s.periodo&&!$('d-per').value) $('d-per').value=s.periodo; if(s.comprobante&&!$('d-comp').value) $('d-comp').value=s.comprobante; };
+      if(s.periodo&&!$('d-per').value) $('d-per').value=s.periodo; if(s.comprobante&&!$('d-comp').value) $('d-comp').value=s.comprobante;
+      if(!s.cat&&$('d-cat')){ try{ $('d-cat').scrollIntoView({block:'center',behavior:'smooth'}); $('d-cat').focus(); }catch(e){} } };
     if($('lba-regp')) $('lba-regp').onclick=function(){ cerrar(); B.registrarPago(m); };
     if($('lba-rgb')){ $('lba-rgd').onchange=function(){ $('lba-rgb').disabled=!this.value; }; $('lba-rgb').onclick=function(){ var k=$('lba-rgd').value; if(!k) return; if(m.sug&&m.sug.ref) m.sug=null; cerrar(); B.registrarPago(m,k); }; }
     if($('lba-nrb')){ var nrBuscar=function(){ var q=$('lba-nrq').value, nums=(q.match(/\d+/g)||[]).map(function(x){ return String(+x); }), out=$('lba-nrr'), imp=Math.abs(m.imp), us=usadosPagos();
@@ -31834,7 +31835,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228183210'; window.LUKA_BUILD=B;
+(function(){ var B='20261228183939'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
