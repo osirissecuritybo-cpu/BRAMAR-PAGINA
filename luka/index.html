@@ -8794,6 +8794,7 @@ function openModal(deptoCode) {
       <button class="btn primary" id="modal-pay-btn">${icon('banknote', 15)} Registrar pago</button>
       <button class="btn" id="modal-plan-btn" title="Crear o ver el plan de pagos de este departamento">${icon('list', 15)} ${d.planPago ? 'Ver plan' : 'Crear plan'}</button>
       <button class="btn" id="modal-comunicado-btn" title="Imprimir / guardar un comunicado de deuda para este departamento">${icon('printer', 15)} Comunicado</button>
+      <button class="btn" id="modal-imgdeuda-btn" title="Descargar una imagen con el detalle de la deuda para enviarla por WhatsApp">${icon('download', 15)} Imagen</button>
     </div>
     ${prepagadosHtml}
     ${planModalSectionHTML(d)}
@@ -8873,6 +8874,7 @@ function openModal(deptoCode) {
   document.getElementById('modal-close').addEventListener('click', closeModal);
   document.getElementById('modal-pay-btn').addEventListener('click', () => { closeModal(); openPayModal(d.depto); });
   document.getElementById('modal-comunicado-btn').addEventListener('click', () => imprimirComunicadoDeuda(d));
+  { const ib = document.getElementById('modal-imgdeuda-btn'); if (ib) ib.addEventListener('click', () => { if (window.lukaImagenDeuda) window.lukaImagenDeuda(d); }); }
   document.getElementById('modal-plan-btn').addEventListener('click', () => { closeModal(); irAPlanDepto(d.depto); });
   wireCargoControls(d);
 
@@ -23726,7 +23728,7 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
     var pill=mc.querySelector(':scope > .status-pill'); if(pill&&total>0.004) w.querySelector('.f41-dep').appendChild(pill);
     // acciones
     var acts=w.querySelector('.f41-acts');
-    ['modal-pay-btn','modal-plan-btn','modal-comunicado-btn'].forEach(function(id){ var b=$(id); if(b) acts.appendChild(b); });
+    ['modal-pay-btn','modal-plan-btn','modal-comunicado-btn','modal-imgdeuda-btn'].forEach(function(id){ var b=$(id); if(b) acts.appendChild(b); });
     var pPlan=$('modal-plan-btn'); if(pPlan) pPlan.lastChild.textContent=d.planPago?' Plan':' Plan';
     var pCom=$('modal-comunicado-btn'); if(pCom) pCom.lastChild.textContent=' Aviso';
     // DEUDA: ítem por ítem
@@ -28550,6 +28552,34 @@ button.lkrp-b:hover{border-color:#1E4E86}
 #lba-ov .lba-comp-d{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:0 0 10px;font-size:13px}
 #lba-ov .lba-comp-d dt{color:#5B6B7F}
 #lba-ov .lba-comp-d dd{margin:0;color:#0B2440}
+/* panel vs extracto */
+#lba .pv-k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 12px}
+#lba .pv-k>div{border:1px solid #E3E8EF;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+#lba .pv-k span{font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:#5B6B7F;font-weight:700}
+#lba .pv-k b{font-size:14px;color:#0B2440;font-weight:600}
+#lba .pv-k em{font-style:normal;font-size:12.5px;font-weight:700;margin-top:4px}
+#lba .pv-k em.ok{color:#1F4FD1}
+#lba .pv-k em.mal{color:#B42318}
+#lba .pv-h{display:flex;align-items:center;gap:8px;margin:18px 0 6px;font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:#0B2440}
+#lba .pv-h span{background:#0B2440;color:#fff;border-radius:10px;font-size:11.5px;padding:1px 8px;letter-spacing:0}
+#lba .pv-l{border:1px solid #E3E8EF;border-radius:12px;overflow:hidden}
+#lba .pv-r{display:grid;grid-template-columns:84px minmax(0,1.6fr) 110px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid #F0F3F8;font-size:13px}
+#lba .pv-r:last-child{border-bottom:0}
+#lba .pv-r.mal{background:#FFFBFA}
+#lba .pv-f{color:#5B6B7F;font-variant-numeric:tabular-nums}
+#lba .pv-c{min-width:0}
+#lba .pv-c b{display:block;font-weight:600;color:#0B2440;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lba .pv-c small{display:block;color:#5B6B7F;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lba .pv-a{text-align:right;font-weight:700;color:#0B2440;font-variant-numeric:tabular-nums}
+#lba .pv-a.in{color:#1F4FD1}
+#lba .pv-x{font-size:12px;color:#5B6B7F}
+#lba .pv-r.mal .pv-x{color:#B42318}
+#lba .pv-b{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+#lba .pv-b .btn{min-height:36px;font-size:12.5px}
+#lba .pv-v{color:#1F4FD1;font-size:13px;margin:4px 0 0}
+#lba .pv-d{margin-top:16px}
+#lba .pv-d summary{cursor:pointer;font-size:13px;font-weight:600;color:#0B2440;min-height:36px;display:flex;align-items:center}
+@media(max-width:900px){#lba .pv-k{grid-template-columns:1fr}#lba .pv-r{grid-template-columns:70px minmax(0,1fr) auto}#lba .pv-x{grid-column:2/-1}#lba .pv-b{grid-column:1/-1}}
 /* caja chica vinculada */
 .lba-cc{border:1px solid #E3E8EF;border-radius:10px;padding:10px 12px;margin:0 0 8px}
 .lba-cch{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -29462,7 +29492,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 (function(){
   if(window.__lkBancoUI) return; window.__lkBancoUI=1;
   var B=window.lkBanco, $=B.$, esc=B.esc, money=B.money, num=B.num, norm=B.norm, r2=B.r2, fCorta=B.fCorta, mesTxt=B.mesTxt;
-  var TABS=[['resumen','Resumen'],['importar','Importar'],['movs','Movimientos'],['pend','Por clasificar'],['sinp','Sin pareja'],['comp','Comprobantes'],['ing','Ingresos'],['egr','Egresos'],['cxp','Por pagar'],['proy','Proyectos'],['dep','Departamentos'],['reglas','Reglas'],['conc','Conciliación'],['rep','Reportes'],['conf','Configuración']];
+  var TABS=[['resumen','Resumen'],['importar','Importar'],['movs','Movimientos'],['pend','Por clasificar'],['sinp','Sin pareja'],['comp','Comprobantes'],['ing','Ingresos'],['egr','Egresos'],['cxp','Por pagar'],['proy','Proyectos'],['dep','Departamentos'],['reglas','Reglas'],['conc','Conciliación'],['pvb','Panel vs extracto'],['rep','Reportes'],['conf','Configuración']];
   var S=B.S={tab:'resumen',per:{modo:'todo',mes:'',anio:'',tri:'',desde:'',hasta:''},f:{q:'',tipo:'',cat:'',sub:'',proy:'',centro:'',dep:'',bloque:'',estado:'',cuenta:'',extra:''},sel:{},lim:200,orden:{k:'fecha',d:-1},imp:null,det:null};
 
   /* ---------------- periodo ---------------- */
@@ -30323,6 +30353,75 @@ button.lkrp-b:hover{border-color:#1E4E86}
       if(bt.dataset.a==='ren'){ var n=prompt('Nuevo nombre del centro de costo',x); if(!n||!n.trim()||n.trim()===x) return; n=n.trim(); b.centros[i]=n; b.movs.forEach(function(m){ if(m.centro===x) m.centro=n; }); b.proyectos.forEach(function(p){ if(p.centro===x) p.centro=n; }); b.reglas.forEach(function(r){ if(r.set&&r.set.centro===x) r.set.centro=n; }); B.guardar('Centro de costo renombrado'); B.pintar(); }
       if(bt.dataset.a==='del'){ var k=b.movs.filter(function(m){ return m.centro===x; }).length; if(!confirm('¿Eliminar el centro de costo «'+x+'»?'+(k?'\n'+k+' movimientos quedan sin centro de costo.':''))) return; b.centros.splice(i,1); b.movs.forEach(function(m){ if(m.centro===x) m.centro=''; }); B.guardar('Centro de costo eliminado'); B.pintar(); } }; });
     $('p-cc').onclick=function(){ var n=prompt('Nombre del centro de costo'); if(!n||!n.trim()) return; if(b.centros.indexOf(n.trim())>=0) return B.toast('Ya existe.','info'); b.centros.push(n.trim()); B.guardar('Centro de costo agregado'); B.pintar(); }; };
+
+  /* ---------------- Panel financiero vs extracto ----------------
+     Cada ingreso y egreso del Panel financiero (que sale del Reporte diario) debe tener su movimiento en el extracto,
+     con el mismo monto y la misma fecha (el efectivo se deposita aparte). Y cada movimiento del extracto debe estar en el panel. */
+  function pvbDatos(){ var r=B.rango(), c=S.f.cuenta, b=B.D();
+    var DI=(DATA.diario||[]).filter(function(e){ var f=String(e.fecha||''); return f>=r[0]&&f<=r[1]&&!e.hist&&!e.origenPanel&&(+e.monto||0)>0; });
+    var pagoDe={}; (DATA.deptos||[]).forEach(function(d){ (d.pagos_registrados||[]).forEach(function(p){ pagoDe[p.id]={p:p,d:d}; }); });
+    var G={}, P=[];
+    DI.forEach(function(e){ var k=e.pagoId?('p:'+e.pagoId):('e:'+e.id); if(!G[k]){ G[k]={k:k,ids:[],tipo:e.tipo,fecha:e.fecha,monto:0,motivo:e.motivo||'',pagoId:e.pagoId||'',cat:e.categoria||'',e:e}; P.push(G[k]); } G[k].ids.push(e.id); G[k].monto=r2(G[k].monto+(+e.monto||0)); });
+    P.forEach(function(x){ var pg=x.pagoId&&pagoDe[x.pagoId]; x.pago=pg?pg.p:null; x.depto=pg?pg.d.depto:(x.e.depto||''); x.metodo=pg?(pg.p.metodo||''):(x.e.metodo||'');
+      x.ef=/efectivo/i.test(x.metodo)||x.cat==='cajachica'||/\(efectivo\)/i.test(x.motivo); x.ok=!!x.e.concOk; });
+    var M=b.movs.filter(function(m){ return !m.anulado&&m.fecha>=r[0]&&m.fecha<=r[1]&&(!c||m.cuenta===c)&&!B.esInterno(m); });
+    var usadoP={}, usadoM={}, PAR=[];
+    var unir=function(m,L,como){ L.forEach(function(x){ usadoP[x.k]=m.id; }); usadoM[m.id]=1; PAR.push({m:m,L:L,como:como}); };
+    /* 1) enlaces que ya existen: recibo enlazado en auditoría, o enlace manual con el panel */
+    M.forEach(function(m){ var L=[];
+      if(m.pagoId) String(m.pagoId).split(',').forEach(function(pid){ var x=G['p:'+pid]; if(x&&!usadoP[x.k]) L.push(x); });
+      (m.panelIds||[]).forEach(function(k){ var x=G[k]; if(x&&!usadoP[x.k]&&L.indexOf(x)<0) L.push(x); });
+      if(L.length) unir(m,L,m.panelIds&&m.panelIds.length?'enlazado a mano':'recibo enlazado'); });
+    /* 2) mismo tipo, mismo monto y misma fecha */
+    M.forEach(function(m){ if(usadoM[m.id]) return; var x=P.filter(function(x){ return !usadoP[x.k]&&x.tipo===m.tipo&&x.fecha===m.fecha&&Math.abs(x.monto-Math.abs(m.imp))<0.01; })[0]; if(x) unir(m,[x],'mismo monto y fecha'); });
+    var SP=P.filter(function(x){ return !usadoP[x.k]; }), SM=M.filter(function(m){ return !usadoM[m.id]; });
+    /* para lo que queda: mismo monto con otra fecha (hasta 7 días) = posible pareja */
+    SP.forEach(function(x){ x.pos=SM.filter(function(m){ return m.tipo===x.tipo&&Math.abs(Math.abs(m.imp)-x.monto)<0.01&&Math.abs((new Date(m.fecha)-new Date(x.fecha))/864e5)<=(x.ef?60:7); }).sort(function(a,z){ return Math.abs(new Date(a.fecha)-new Date(x.fecha))-Math.abs(new Date(z.fecha)-new Date(x.fecha)); })[0]||null; });
+    var dif=PAR.filter(function(o){ var t=r2(o.L.reduce(function(a,x){ return a+x.monto; },0)); return Math.abs(t-Math.abs(o.m.imp))>=0.01||o.L.some(function(x){ return !x.ef&&x.fecha!==o.m.fecha; }); });
+    var sum=function(L,f){ return r2(L.reduce(function(a,x){ return a+f(x); },0)); };
+    return {P:P,M:M,PAR:PAR,SP:SP,SM:SM,dif:dif,
+      tot:{pi:sum(P.filter(function(x){ return x.tipo==='ingreso'; }),function(x){ return x.monto; }),pe:sum(P.filter(function(x){ return x.tipo==='egreso'; }),function(x){ return x.monto; }),
+           bi:sum(M.filter(function(m){ return m.imp>0; }),function(m){ return m.imp; }),be:sum(M.filter(function(m){ return m.imp<0; }),function(m){ return -m.imp; })}}; }
+  B.panelVsExtracto=pvbDatos;
+  PANT.pvb=function(c){ var b=B.D(); if(!b.movs.length){ c.innerHTML='<div class="lba-empty"><b>Sin extractos</b>Importe un extracto para compararlo con el Panel financiero.</div>'; return; }
+    var D=pvbDatos(), t=D.tot, SPv=D.SP.filter(function(x){ return !x.ok; }), SPef=SPv.filter(function(x){ return x.ef; }), SPb=SPv.filter(function(x){ return !x.ef; }), SMv=D.SM.filter(function(m){ return !m.panelOk; });
+    var cerr=D.SP.filter(function(x){ return x.ok; }).length+D.SM.filter(function(m){ return m.panelOk; }).length;
+    var lin=function(x){ return '<span class="pv-f">'+fCorta(x.fecha)+'</span><span class="pv-c"><b>'+esc(x.motivo||'Movimiento')+'</b><small>'+(x.pago?'Recibo '+esc(x.pago.recibo_no||'')+' · ':'')+(x.depto?'Depto '+esc(x.depto)+' · ':'')+esc(x.metodo||'Reporte diario')+'</small></span><span class="pv-a '+(x.tipo==='ingreso'?'in':'')+'">'+(x.tipo==='ingreso'?'+':'−')+num(x.monto)+'</span>'; };
+    var linM=function(m){ return '<span class="pv-f">'+fCorta(m.fecha)+'</span><span class="pv-c"><b>'+esc(m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||''))+'</b><small>'+esc(B.titulo(m.contra||m.desc||''))+(m.cat?' · '+esc(m.cat):'')+'</small></span><span class="pv-a '+(m.imp>0?'in':'')+'">'+(m.imp>0?'+':'−')+num(Math.abs(m.imp))+'</span>'; };
+    var dIn=r2(t.pi-t.bi), dEg=r2(t.pe-t.be);
+    c.innerHTML='<div class="pv-k">'+
+      '<div><span>Ingresos</span><b>Panel '+money(t.pi)+'</b><b>Extracto '+money(t.bi)+'</b><em class="'+(Math.abs(dIn)<0.01?'ok':'mal')+'">'+(Math.abs(dIn)<0.01?'Coinciden':'Diferencia '+money(dIn))+'</em></div>'+
+      '<div><span>Egresos</span><b>Panel '+money(t.pe)+'</b><b>Extracto '+money(t.be)+'</b><em class="'+(Math.abs(dEg)<0.01?'ok':'mal')+'">'+(Math.abs(dEg)<0.01?'Coinciden':'Diferencia '+money(dEg))+'</em></div>'+
+      '<div><span>Revisión</span><b>'+D.PAR.length+' coinciden</b><b>'+(SPb.length+SMv.length+D.dif.length)+' por revisar</b><em class="'+((SPb.length+SMv.length+D.dif.length)?'mal':'ok')+'">'+((SPb.length+SMv.length+D.dif.length)?'Pendiente':'Todo cuadra')+'</em></div></div>'+
+      '<p class="lba-mut" style="margin:0 0 12px">Compara el periodo elegido arriba. El efectivo cobrado no entra directo al banco: se lista aparte y se cuadra con su depósito.</p>'+
+      (D.dif.length?'<h4 class="pv-h">Enlazados con otro monto u otra fecha <span>'+D.dif.length+'</span></h4><div class="pv-l">'+D.dif.map(function(o){ var tt=r2(o.L.reduce(function(a,x){ return a+x.monto; },0)); return '<div class="pv-r mal">'+linM(o.m)+'<span class="pv-x">Panel: '+o.L.map(function(x){ return fCorta(x.fecha)+' '+num(x.monto); }).join(' + ')+(Math.abs(tt-Math.abs(o.m.imp))>=0.01?' · difiere '+num(r2(Math.abs(o.m.imp)-tt)):'')+'</span><span class="pv-b"><button type="button" class="btn" data-pv-det="'+esc(o.m.id)+'">Abrir</button>'+(o.L.length===1&&!o.L[0].pagoId?'<button type="button" class="btn" data-pv-ed="'+esc(o.L[0].k)+'" data-pv-f="'+esc(o.m.fecha)+'" data-pv-m="'+Math.abs(o.m.imp)+'">Igualar al extracto</button>':'')+'</span></div>'; }).join('')+'</div>':'')+
+      '<h4 class="pv-h">En el Panel, sin movimiento en el extracto <span>'+SPb.length+'</span></h4>'+
+      (SPb.length?'<div class="pv-l">'+SPb.map(function(x){ return '<div class="pv-r">'+lin(x)+(x.pos?'<span class="pv-x">En el extracto hay '+num(Math.abs(x.pos.imp))+' el '+fCorta(x.pos.fecha)+'</span>':'<span class="pv-x">No hay un movimiento con ese monto</span>')+'<span class="pv-b">'+(x.pos?'<button type="button" class="btn primary" data-pv-link="'+esc(x.k)+'" data-pv-mov="'+esc(x.pos.id)+'">Enlazar'+(x.pos.fecha!==x.fecha&&!x.ef?' y usar su fecha':'')+'</button>':'')+'<button type="button" class="btn" data-pv-ed="'+esc(x.k)+'">Editar</button><button type="button" class="btn" data-pv-ok="'+esc(x.k)+'">Cerrar</button></span></div>'; }).join('')+'</div>':'<p class="pv-v">Todo lo del Panel está en el extracto.</p>')+
+      '<h4 class="pv-h">En el extracto, sin registro en el Panel <span>'+SMv.length+'</span></h4>'+
+      (SMv.length?'<div class="pv-l">'+SMv.map(function(m){ var par=SPv.filter(function(x){ return x.pos===m; })[0]; if(par) return '<div class="pv-r">'+linM(m)+'<span class="pv-x">Posible pareja en el Panel: '+esc(par.motivo||'')+' del '+fCorta(par.fecha)+'</span><span class="pv-b"><button type="button" class="btn primary" data-pv-link="'+esc(par.k)+'" data-pv-mov="'+esc(m.id)+'">Enlazar</button><button type="button" class="btn" data-pv-det="'+esc(m.id)+'">Abrir</button></span></div>'; var dep=(m.deptos&&m.deptos.length===1)?m.deptos[0]:(m.sug&&m.sug.deptos&&m.sug.deptos.length===1?m.sug.deptos[0]:''); return '<div class="pv-r">'+linM(m)+'<span class="pv-x">'+(m.tipo==='ingreso'&&dep?'Parece del depto '+esc(dep)+': registre su recibo':m.tipo==='ingreso'?'Ingreso sin registrar en el Panel':'Egreso sin registrar en el Panel')+'</span><span class="pv-b">'+(m.tipo==='ingreso'&&dep?'<button type="button" class="btn primary" data-pv-reg="'+esc(m.id)+'" data-pv-dep="'+esc(dep)+'">Registrar pago</button>':'<button type="button" class="btn primary" data-pv-add="'+esc(m.id)+'">Agregar al Panel</button>')+'<button type="button" class="btn" data-pv-det="'+esc(m.id)+'">Abrir</button><button type="button" class="btn" data-pv-mok="'+esc(m.id)+'">Cerrar</button></span></div>'; }).join('')+'</div>':'<p class="pv-v">Todo lo del extracto está en el Panel.</p>')+
+      (SPef.length?'<details class="pv-d"><summary>Efectivo cobrado: '+SPef.length+' por '+money(r2(SPef.reduce(function(a,x){ return a+x.monto; },0)))+'</summary><p class="lba-mut">No entra directo al banco. Se cuadra cuando se enlaza el depósito del efectivo con sus recibos.</p><div class="pv-l">'+SPef.map(function(x){ return '<div class="pv-r">'+lin(x)+(x.pos?'<span class="pv-x">Depósito posible: '+num(Math.abs(x.pos.imp))+' el '+fCorta(x.pos.fecha)+'</span>':'<span class="pv-x"></span>')+'<span class="pv-b">'+(x.pos?'<button type="button" class="btn" data-pv-link="'+esc(x.k)+'" data-pv-mov="'+esc(x.pos.id)+'">Enlazar</button>':'')+'<button type="button" class="btn" data-pv-ok="'+esc(x.k)+'">Cerrar</button></span></div>'; }).join('')+'</div></details>':'')+
+      (cerr?'<p class="lba-mut" style="margin-top:12px">'+cerr+' cerrados a mano. <button type="button" class="lba-link" id="pv-reabrir">Volver a mostrarlos</button></p>':'')+
+      '<div id="pv-f"></div>';
+    var G={}; D.P.forEach(function(x){ G[x.k]=x; });
+    var refrescar=function(){ try{ if(typeof refreshPanelIfOpen==='function') refreshPanelIfOpen(); }catch(e){} B.pintar(); };
+    var ent=function(x){ return (DATA.diario||[]).filter(function(e){ return x.ids.indexOf(e.id)>=0; }); };
+    var editar=function(x,fN,mN){ if(x.pago&&window.lukaEditarRecibo){ return window.lukaEditarRecibo(x.depto,x.pago.id,function(){ refrescar(); }); }
+      var e=x.e; $('pv-f').innerHTML='<div class="lba-card2"><h3>Editar en el Panel</h3><p class="lba-mut">Cambia el movimiento en el Reporte diario y en el Panel financiero.</p><div class="lba-g"><label>Fecha<input type="date" id="pvf-f" value="'+esc(fN||e.fecha)+'"></label><label>Monto (Bs)<input id="pvf-m" inputmode="decimal" value="'+esc(String(mN!=null?mN:e.monto).replace('.',','))+'"></label><label class="dos">Motivo<input id="pvf-t" value="'+esc(e.motivo||'')+'"></label></div><div class="lba-pie"><button type="button" class="btn" id="pvf-x">Cancelar</button><button type="button" class="btn primary" id="pvf-ok">Guardar</button></div></div>';
+      $('pv-f').scrollIntoView({block:'center',behavior:'smooth'}); $('pvf-x').onclick=function(){ $('pv-f').innerHTML=''; };
+      $('pvf-ok').onclick=function(){ var mo=parseFloat(String($('pvf-m').value).replace(/\./g,'').replace(',','.')); if(!(mo>0)) return $('pvf-m').focus(); e.fecha=$('pvf-f').value||e.fecha; e.monto=r2(mo); e.motivo=$('pvf-t').value.trim()||e.motivo; B.log('Editó en el Panel: '+e.motivo+' · '+money(e.monto)+' · '+fCorta(e.fecha)); B.guardar('Movimiento del Panel actualizado'); refrescar(); }; };
+    c.querySelectorAll('[data-pv-det]').forEach(function(x){ x.onclick=function(){ B.abrirDet(x.dataset.pvDet); }; });
+    c.querySelectorAll('[data-pv-ed]').forEach(function(x){ x.onclick=function(){ var g=G[x.dataset.pvEd]; if(g) editar(g,x.dataset.pvF,x.dataset.pvM!=null?+x.dataset.pvM:null); }; });
+    c.querySelectorAll('[data-pv-ok]').forEach(function(x){ x.onclick=function(){ var g=G[x.dataset.pvOk]; if(!g) return; var nota=prompt('¿Por qué no está en el extracto? (por ejemplo: pagado en efectivo, otra cuenta)',''); if(nota===null) return; ent(g).forEach(function(e){ e.concOk=true; e.concNota=nota; }); B.guardar('Cerrado'); refrescar(); }; });
+    c.querySelectorAll('[data-pv-mok]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvMok); if(!m) return; var nota=prompt('¿Por qué no va en el Panel? (por ejemplo: traspaso, devolución del banco)',''); if(nota===null) return; m.panelOk=true; m.panelNota=nota; B.histo(m,'Cerrado en Panel vs extracto'+(nota?': '+nota:'')); B.guardar('Cerrado'); refrescar(); }; });
+    c.querySelectorAll('[data-pv-link]').forEach(function(x){ x.onclick=function(){ var g=G[x.dataset.pvLink], m=B.mov(x.dataset.pvMov); if(!g||!m) return;
+      if(!g.ef&&g.fecha!==m.fecha){ if(g.pago){ g.pago.fecha=m.fecha; } ent(g).forEach(function(e){ e.fecha=m.fecha; }); }
+      m.panelIds=(m.panelIds||[]).concat([g.k]); B.histo(m,'Enlazado con el Panel: '+(g.motivo||'')); B.guardar('Enlazado'); refrescar(); }; });
+    c.querySelectorAll('[data-pv-reg]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvReg); if(m) B.registrarPago(m,x.dataset.pvDep); }; });
+    c.querySelectorAll('[data-pv-add]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvAdd); if(!m||typeof agregarMovimientoDiario!=='function') return; var mot=m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||'Movimiento del banco');
+      if(!confirm('Agregar al Panel:\n'+(m.imp>0?'Ingreso':'Egreso')+' · '+fCorta(m.fecha)+' · '+money(Math.abs(m.imp))+'\n'+mot)) return;
+      var e=agregarMovimientoDiario(m.fecha,m.imp>0?'ingreso':'egreso','otro',mot,Math.abs(m.imp),{desdeBanco:m.id}); m.panelIds=(m.panelIds||[]).concat(['e:'+e.id]); B.histo(m,'Agregado al Panel financiero'); B.guardar('Agregado al Panel'); refrescar(); }; });
+    if($('pv-reabrir')) $('pv-reabrir').onclick=function(){ D.SP.forEach(function(x){ if(x.ok) ent(x).forEach(function(e){ delete e.concOk; }); }); D.SM.forEach(function(m){ delete m.panelOk; }); B.guardar(); B.pintar(); };
+  };
 
   /* ---------------- Cuentas por pagar ---------------- */
   PANT.cxp=function(c){ var b=B.D(), hoyS=B.hoy(), verP=!!S.cxpVerPag;
@@ -31400,7 +31499,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261226125927'; window.LUKA_BUILD=B;
+(function(){ var B='20261228104556'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
@@ -31652,6 +31751,72 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var quitar=function(){ if(!bd.classList.contains('open')){ bd.style.zIndex=''; ob.disconnect(); } }, ob=new MutationObserver(quitar); ob.observe(bd,{attributes:true,attributeFilter:['class']}); }
   window.lukaEditarRecibo=editar;
   window.lukaVerRecibo=function(code,pagoId){ var d=depto(code), p=d&&(d.pagos_registrados||[]).filter(function(x){ return x.id===pagoId; })[0]; if(d&&p&&typeof openReceipt==='function'){ openReceipt(d,p); adelante(); } };
+})();
+</script>
+<script>
+/* ============================================================================
+   GESTIÓN LUKA · Imagen del estado de deuda de un depto (PNG para mandar por
+   WhatsApp): logo y nombre del edificio, meses adeudados, otros cargos, total
+   y datos para pagar (cuenta y QR de la configuración).
+   ============================================================================ */
+(function(){
+  if(window.lukaImagenDeuda) return;
+  var AZ='#0B2440', AZ2='#1F4FD1', GR='#5B6B7F', LN='#E3E8EF';
+  function mon(n){ var v=Math.round((+n||0)*100)/100, p=v.toFixed(2).split('.'); return 'Bs '+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+p[1]; }
+  function hoyTxt(){ var d=new Date(), M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; return d.getDate()+' de '+M[d.getMonth()]+' de '+d.getFullYear(); }
+  function cargar(src){ return new Promise(function(res){ if(!src) return res(null); var im=new Image(); im.onload=function(){ res(im); }; im.onerror=function(){ res(null); }; im.src=src; }); }
+  function propDe(d){ try{ var B=window.lkBanco; if(B&&B.deptos){ var x=B.deptos().filter(function(z){ return String(z.depto)===String(d.depto); })[0]; if(x&&x.prop) return x.prop; } }catch(e){} return d.propietario||d.owner||''; }
+  function filas(d){ var F=[];
+    (d.meses_adeudados||[]).slice().sort(function(a,b){ var MS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; return ((+a.anio)*12+MS.indexOf(String(a.mes).toLowerCase()))-((+b.anio)*12+MS.indexOf(String(b.mes).toLowerCase())); })
+      .forEach(function(m){ F.push({t:'Expensas '+String(m.mes).toLowerCase()+' '+m.anio,m:+m.monto||0}); });
+    if((+d.ascensor_debt||0)>0.005) F.push({t:'Cuota extraordinaria ascensor',m:+d.ascensor_debt});
+    (d.cargos_extra||[]).forEach(function(c){ if((+c.monto||0)>0.005) F.push({t:c.nombre||'Otro cargo',m:+c.monto}); });
+    return F; }
+  function texto(ctx,t,x,y,max){ t=String(t); if(!max||ctx.measureText(t).width<=max) { ctx.fillText(t,x,y); return; } while(t.length>3&&ctx.measureText(t+'…').width>max) t=t.slice(0,-1); ctx.fillText(t+'…',x,y); }
+  async function generar(d){
+    var C=DATA.config||{}, F=filas(d), total=F.reduce(function(a,f){ return a+f.m; },0);
+    var MAXF=14, vis=F, resto=null; if(F.length>MAXF){ vis=F.slice(0,MAXF-1); var R=F.slice(MAXF-1); resto={t:'y '+R.length+' conceptos más',m:R.reduce(function(a,f){ return a+f.m; },0)}; }
+    var logo=await cargar(typeof window.brandLogo==='function'?window.brandLogo():C.logo), qr=await cargar(C.qr||'');
+    var ed=C.nombreEdificio||'Condominio', W=1080, P=64, rowH=58;
+    var nLp=1+(C.cuentaBanco?1:0)+(C.cuentaNumero?1:0)+(C.cuentaTitular?1:0)+(C.cuentaNit?1:0), hPago=(C.cuentaNumero||C.cuentaBanco||qr)?Math.max(qr?300:0,100+nLp*42):0, H=P+150+40+150+30+60+(vis.length+(resto?1:0))*rowH+20+130+(hPago?hPago+30:0)+90;
+    var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var x=cv.getContext('2d');
+    var FN='"Inter","Segoe UI",Arial,sans-serif';
+    x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.fillStyle=AZ; x.fillRect(0,0,W,10);
+    var y=P;
+    /* encabezado: logo + edificio */
+    if(logo){ var lh=110, lw=Math.min(260,logo.width*lh/logo.height); x.drawImage(logo,P,y,lw,lh); }
+    x.textAlign='right'; x.fillStyle=GR; x.font='600 22px '+FN; x.fillText('ADMINISTRACIÓN',W-P,y+40); x.fillStyle=AZ; x.font='700 34px '+FN; texto(x,ed,W-P,y+84,W-2*P-280); x.textAlign='left';
+    y+=150; x.fillStyle=LN; x.fillRect(P,y,W-2*P,2); y+=40;
+    /* título */
+    x.fillStyle=AZ2; x.font='700 24px '+FN; x.fillText('ESTADO DE DEUDA',P,y+10);
+    x.fillStyle=AZ; x.font='800 64px '+FN; x.fillText('Depto '+d.depto,P,y+84);
+    var pr=propDe(d); x.fillStyle=GR; x.font='400 26px '+FN; texto(x,(pr?pr+' · ':'')+'al '+hoyTxt(),P,y+126,W-2*P);
+    y+=150+30;
+    /* tabla */
+    x.fillStyle=AZ; x.fillRect(P,y,W-2*P,52); x.fillStyle='#fff'; x.font='700 20px '+FN; x.fillText('CONCEPTO',P+22,y+33); x.textAlign='right'; x.fillText('MONTO',W-P-22,y+33); x.textAlign='left'; y+=52+8;
+    vis.concat(resto?[resto]:[]).forEach(function(f,i){ if(i%2===1){ x.fillStyle='#F5F7FA'; x.fillRect(P,y,W-2*P,rowH); }
+      x.fillStyle=(resto&&f===resto)?GR:AZ; x.font=((resto&&f===resto)?'italic 400 ':'400 ')+'27px '+FN; texto(x,f.t.charAt(0).toUpperCase()+f.t.slice(1),P+22,y+38,W-2*P-300);
+      x.textAlign='right'; x.font='600 27px '+FN; x.fillText(mon(f.m),W-P-22,y+38); x.textAlign='left'; y+=rowH; });
+    if(!vis.length){ x.fillStyle=AZ2; x.font='600 28px '+FN; x.fillText('Sin deuda pendiente. Gracias por estar al día.',P+22,y+40); y+=rowH; }
+    y+=20;
+    /* total */
+    x.fillStyle=total>0.005?AZ:AZ2; x.fillRect(P,y,W-2*P,110); x.fillStyle='#fff'; x.font='700 24px '+FN; x.fillText('TOTAL ADEUDADO',P+28,y+66); x.textAlign='right'; x.font='800 52px '+FN; x.fillText(mon(total),W-P-28,y+74); x.textAlign='left';
+    y+=110+20;
+    /* datos para pagar */
+    if(hPago){ y+=10; x.strokeStyle=LN; x.lineWidth=2; x.strokeRect(P,y,W-2*P,hPago);
+      var tx=P+30, maxT=(qr?W-2*P-320:W-2*P-60); x.fillStyle=AZ2; x.font='700 22px '+FN; x.fillText('DATOS PARA PAGAR',tx,y+50);
+      var L=[]; if(C.cuentaBanco) L.push(['Banco',C.cuentaBanco]); if(C.cuentaNumero) L.push(['Cuenta',C.cuentaNumero+(C.cuentaTipo?' · '+C.cuentaTipo:'')+(C.cuentaMoneda?' · '+C.cuentaMoneda:'')]); if(C.cuentaTitular) L.push(['Titular',C.cuentaTitular]); if(C.cuentaNit) L.push(['NIT / CI',C.cuentaNit]);
+      L.push(['Glosa','Depto '+d.depto]);
+      L.forEach(function(l,i){ x.fillStyle=GR; x.font='400 23px '+FN; x.fillText(l[0],tx,y+100+i*42); x.fillStyle=AZ; x.font='600 25px '+FN; texto(x,l[1],tx+140,y+100+i*42,maxT-140); });
+      if(qr){ var q=hPago-60; x.drawImage(qr,W-P-30-q,y+30,q,q); }
+      y+=hPago+30; }
+    /* pie */
+    x.fillStyle=GR; x.font='400 21px '+FN; x.textAlign='center'; texto(x,'Si ya pagó, envíe su comprobante a la administración. Gracias.',W/2,y+30,W-2*P); x.fillStyle=AZ; x.font='600 21px '+FN; texto(x,'Administración · '+ed,W/2,y+64,W-2*P); x.textAlign='left';
+    x.fillStyle=AZ; x.fillRect(0,H-10,W,10);
+    return cv; }
+  async function descargar(d){ try{ var cv=await generar(d); cv.toBlob(function(b){ var a=document.createElement('a'), u=URL.createObjectURL(b); a.href=u; a.download='Deuda depto '+d.depto+' - '+new Date().toISOString().slice(0,10)+'.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },2000); },'image/png'); }
+    catch(e){ alert('No se pudo generar la imagen de deuda.'); } }
+  window.lukaImagenDeuda=descargar; window.lukaImagenDeudaCanvas=generar;
 })();
 </script>
 
