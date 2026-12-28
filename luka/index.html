@@ -30163,12 +30163,15 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if($('lba-mc')) $('lba-mc').onchange=function(){ if(this.value==='+'){ var n=prompt('¿Qué categoría es? Escríbala (queda guardada):'), c=n?B.agregarCat(tp,n):''; this.innerHTML='<option value="">Categoría…</option>'+B.catsDe(tp).map(function(x){ return opt(x,x,c); }).join('')+'<option value="+">Escribir otra…</option>'; if(c) B.guardar(); } rSubs(''); };
     if($('lba-ms')) $('lba-ms').onchange=function(){ if(this.value!=='+') return; var n=prompt('¿Qué es? Escriba la subcategoría (queda guardada):'), v=n?B.agregarSub(tp,$('lba-mc').value,n):''; rSubs(v); if(v) B.guardar(); };
     $('lba-mx').onclick=function(){ S.sel={}; lista(); };
-    $('lba-msug').onclick=function(){ var A=ids.map(B.mov).filter(function(m){ return m.estado!=='clasificado'&&m.sug&&m.sug.cat; }); if(!A.length) return B.toast('Ninguno de los seleccionados tiene sugerencia por confirmar.','info');
-      if(!confirm('¿Confirmar la sugerencia de '+A.length+' movimientos?')) return; A.forEach(function(m){ aplicarSug(m,'Sugerencia confirmada en bloque'); }); S.sel={}; B.guardar(A.length+' movimientos clasificados'); pintar(); };
+    $('lba-msug').onclick=function(){ var A=ids.map(B.mov).filter(function(m){ if(!m||m.estado==='clasificado'||m.estado==='verificado') return false; if(!m.sug||!m.sug.cat){ try{ var sg=B.sugerir(m,usadosPagos()); if(sg&&sg.cat) m.sug=sg; }catch(e){} } return m.sug&&m.sug.cat; }); if(!A.length) return B.toast('Ninguno de los seleccionados tiene sugerencia por confirmar.','info');
+      if(!confirm('¿Confirmar la sugerencia de '+A.length+' movimientos?')) return; A.forEach(function(m){ /* el recibo sugerido no puede quedar en dos depósitos: se vuelve a sugerir si ya lo tomó otro */ if(m.sug&&m.sug.pagoId&&usadosPagos()[m.sug.pagoId]){ try{ var sg=B.sugerir(m,usadosPagos()); if(sg&&sg.cat) m.sug=sg; else delete m.sug.pagoId; }catch(e){} } aplicarSug(m,'Sugerencia confirmada en bloque'); }); S.sel={}; B.guardar(A.length+' movimientos clasificados'); pintar(); };
     $('lba-mok').onclick=function(){ var cat=$('lba-mc')?$('lba-mc').value:'', sub=$('lba-ms')?$('lba-ms').value:'', pr=$('lba-mp').value, cc=$('lba-mcc').value, es=$('lba-me').value;
-      if(!cat&&!pr&&!cc&&!es) return B.toast('Elija qué cambiar.','info');
+      /* sin nada elegido, Aplicar confirma las sugerencias de los seleccionados */
+      if(!cat&&!pr&&!cc&&!es) return $('lba-msug').onclick();
       if(!confirm('¿Aplicar a '+ids.length+' movimientos?'+(cat?'\nCategoría: '+cat+(sub?' / '+sub:''):'')+(pr?'\nProyecto: '+(pr==='-'?'(sin proyecto)':B.proyecto(pr).nombre):'')+(cc?'\nCentro de costo: '+cc:'')+(es?'\nEstado: '+B.ESTADOS[es]:''))) return;
       ids.forEach(function(id){ var m=B.mov(id), cam=[]; if(cat){ m.cat=cat; m.sub=sub; cam.push('Categoría '+cat+(sub?' / '+sub:'')); if(!cc){ var ca=B.centroDe(m.tipo,cat,sub); if(ca&&m.centro!==ca){ m.centro=ca; cam.push('Centro '+ca); } } } if(pr){ m.proyecto=pr==='-'?'':pr; cam.push('Proyecto '+(pr==='-'?'quitado':B.proyecto(pr).nombre)); } if(cc){ m.centro=cc; cam.push('Centro '+cc); }
+        /* poner una categoría a mano es clasificar */
+        if(cat&&!es&&m.estado!=='verificado'){ m.estado='clasificado'; m.clasif={f:new Date().toISOString(),u:B.quien()}; try{ aprenderAlias(m); }catch(e){} cam.push('Clasificado'); }
         if(es){ m.estado=es; cam.push('Estado '+B.ESTADOS[es]); if(es==='clasificado'){ m.clasif={f:new Date().toISOString(),u:B.quien()}; aprenderAlias(m); } }
         B.histo(m,'En bloque: '+cam.join(' · ')); });
       S.sel={}; B.guardar('Cambios aplicados a '+ids.length+' movimientos'); pintar(); }; }
@@ -31800,7 +31803,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228174147'; window.LUKA_BUILD=B;
+(function(){ var B='20261228175041'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
