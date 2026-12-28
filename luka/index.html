@@ -7760,6 +7760,7 @@ function renderPizarra() {
 
 const VIEW_TITLES = { lista: 'Departamentos', pizarra: 'Pizarra estilo planilla', diario: 'Reporte diario (caja)', plan: 'Plan de pagos por departamento', panel: 'Panel financiero · Detalle de gastos', tarjetas: 'Tarjetas de acceso', 'areas-sociales': 'Reservar área social', 'cajachica': 'Caja chica', 'bramar': 'Cobros a edificios · Bramar Group', 'publicaciones': 'Publicaciones · Inmuebles y mercado de residentes', 'cronograma': 'Cronograma · Pendientes y tareas', 'inventario': 'Inventario · Depósitos, cajas y artículos', 'banco': 'Banco y auditoría · Extractos, clasificación y conciliación' };
 function switchView(view) {
+  try { if ((view === 'diario' || view === 'panel' || view === 'banco') && window.lkBanco && window.lkBanco.egresosAlDiario) window.lkBanco.egresosAlDiario(); } catch (e) {}
   ['lista', 'pizarra', 'diario', 'plan', 'panel', 'tarjetas', 'areas-sociales', 'cajachica', 'bramar', 'publicaciones', 'cronograma', 'inventario', 'banco'].forEach(v => {
     const el = document.getElementById('view-' + v); if (el) el.style.display = v === view ? '' : 'none';
   });
@@ -29022,7 +29023,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if(!Array.isArray(b.log)) b.log=[];
     return b; }
   B.D=D;
-  B.guardar=function(msg){ try{ saveDataLocal(); }catch(e){} try{ if(typeof autosaveIfLinked==='function') autosaveIfLinked(); }catch(e){} if(msg) toast(msg,'success'); };
+  B.guardar=function(msg){ try{ if(B.egresosAlDiario) setTimeout(function(){ var n=B.egresosAlDiario(); if(n) toast(n+(n===1?' egreso pasó':' egresos pasaron')+' al Reporte diario','success'); },0); }catch(e){} try{ saveDataLocal(); }catch(e){} try{ if(typeof autosaveIfLinked==='function') autosaveIfLinked(); }catch(e){} if(msg) toast(msg,'success'); };
   B.log=function(t){ var b=D(); b.log.unshift({f:new Date().toISOString(),u:quien(),t:t}); if(b.log.length>500) b.log.length=500; };
   B.histo=function(m,t){ m.hist=m.hist||[]; m.hist.unshift({f:new Date().toISOString(),u:quien(),t:t}); if(m.hist.length>40) m.hist.length=40; };
   B.cuenta=function(id){ return D().cuentas.filter(function(c){ return c.id===id; })[0]; };
@@ -30566,6 +30567,24 @@ button.lkrp-b:hover{border-color:#1E4E86}
     (DATA.deptos||[]).forEach(function(d){ (d.pagos_registrados||[]).forEach(function(p){ if(p._anulado||p.anulado||p.historico||!/efectivo/i.test(p.metodo||'')) return; var f=String(p.fecha||'').slice(0,10); if(!f||f.slice(0,7)<k0) return; var x=X(f.slice(0,7)); x.cob=r2(x.cob+(+p.monto||0)); x.nCob++; }); });
     (DATA.reservasSociales||[]).forEach(function(r){ var p=r&&r.pago; if(!p||r.estado==='Cancelada'||!/efectivo/i.test(p.metodo||'')) return; var f=String(p.fecha||'').slice(0,10); if(!f||f.slice(0,7)<k0) return; var x=X(f.slice(0,7)); x.cob=r2(x.cob+(+p.total||0)); x.nCob++; });
     var acc=0; return {nombre:nom||'el titular',M:Object.keys(R).sort().map(function(k){ var x=R[k]; x.dif=r2(x.cob-x.dep); acc=r2(acc+x.dif); x.acc=acc; return x; })}; };
+  /* Cada egreso del extracto ya clasificado (con su categoría y nombre) que no tenga su registro en el Reporte diario se agrega solo.
+     No se agregan: movimientos internos, garantías, reposiciones de caja chica (sus gastos ya están en el diario) ni lo ya enlazado. */
+  var _sinc=false, _sincKey='';
+  B.egresosAlDiario=function(forzar){ if(_sinc||typeof agregarMovimientoDiario!=='function') return 0; var b=B.D(); if(!b||!b.movs.length) return 0;
+    var cl=b.movs.filter(function(m){ return m.tipo==='egreso'&&m.cat&&(m.estado==='clasificado'||m.estado==='verificado'); }), key=b.movs.length+'|'+cl.length+'|'+(DATA.diario||[]).length;
+    if(!forzar&&key===_sincKey) return 0; _sinc=true; var n=0, sc=S.f.cuenta;
+    try{ S.f.cuenta=''; var ks={}; cl.forEach(function(m){ ks[m.fecha.slice(0,7)]=1; });
+      Object.keys(ks).sort().forEach(function(k){ var D=pvbDatos([k+'-01',k+'-31']);
+        D.SM.forEach(function(m){ if(m.imp>=0||!m.cat||!(m.estado==='clasificado'||m.estado==='verificado')||m.anulado) return;
+          if(m.cat==='Caja chica'||/caja chica/i.test(m.sub||'')||(m.cajaChica&&m.cajaChica.length)||B.esInterno(m)) return;
+          if((m.panelIds||[]).some(function(x){ return /^e:/.test(x); })) return;
+          var con=m.concepto||(m.sug&&m.sug.concepto)||B.titulo(m.glosa||m.desc||'Pago'), dep=(m.deptos&&m.deptos[0])||'';
+          var e=agregarMovimientoDiario(m.fecha,'egreso','otro',con,Math.abs(m.imp),{desdeBanco:m.id,auto:true,bancoCat:m.cat+(m.sub?' · '+m.sub:''),depto:dep});
+          if(e){ m.panelIds=(m.panelIds||[]).concat(['e:'+e.id]); B.histo(m,'Registrado en el Reporte diario'); n++; } }); });
+    }catch(e){ console.warn('egresosAlDiario',e); }
+    S.f.cuenta=sc; _sinc=false; _sincKey=b.movs.length+'|'+cl.length+'|'+(DATA.diario||[]).length;
+    if(n){ try{ saveDataLocal(); }catch(e){} try{ if(typeof autosaveIfLinked==='function') autosaveIfLinked(); }catch(e){} try{ if(typeof refreshPanelIfOpen==='function') refreshPanelIfOpen(); }catch(e){} }
+    return n; };
   B.puente=function(k){ if(typeof panelDataMerged!=='function') return null; var PM=null; try{ PM=(typeof panelDataMergedBase==='function'?panelDataMergedBase():panelDataMerged()).months[k]; }catch(e){} if(!PM||!PM.totals) return null;
     var D=pvbDatos([k+'-01',k+'-31']), T=PM.totals, man=!!(((DATA.panel_financiero||{}).manualMonths||{})[k]);
     var sm=function(L,f){ return r2(L.reduce(function(a,x){ return a+f(x); },0)); }, de=function(tp){ return function(x){ return x.tipo===tp; }; };
@@ -31781,7 +31800,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228173535'; window.LUKA_BUILD=B;
+(function(){ var B='20261228174147'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
