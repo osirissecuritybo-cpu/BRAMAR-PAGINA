@@ -6446,12 +6446,20 @@ function renderIngresosBreakdown(monthData){
   if (items.length > 0) {
     detalleBox.classList.remove('hidden');
     /* los alquileres de áreas sociales van juntos en un bloque; el resto, cada uno en su línea */
-    const alq = items.filter(esAlq).sort((a, b) => b.monto - a.monto), fij = items.filter(esFijo).sort((a, b) => b.monto - a.monto), otros = items.filter(it => !esAlq(it) && !esFijo(it)).sort((a, b) => b.monto - a.monto);
+    const esAsc = it => !esAlq(it) && !esFijo(it) && /ascensor/i.test(String(it.concepto || ''));
+    const esCar = it => !esAlq(it) && !esFijo(it) && !esAsc(it) && (it.categoria === 'cargo' || /multa|cargos? extra/i.test(String(it.concepto || '')));
+    const grupo = (n, L) => { if (!L.length) return ''; const t = L.reduce((a, it) => a + (+it.monto || 0), 0);
+      /* varias líneas del mismo depto se juntan en una */
+      const P = {}; L.forEach(it => { const c = String(it.concepto || '').replace(/ · parte \d+\/\d+$/, '').replace(/^Pago\s+/i, ''); P[c] = (P[c] || 0) + (+it.monto || 0); });
+      return '<div style="height:6px"></div>' + fila(n + ' (' + L.length + ')', t) + Object.keys(P).sort((a, b) => P[b] - P[a]).map(c => fila(c, Math.round(P[c] * 100) / 100, true)).join(''); };
+    const asc = items.filter(esAsc), car = items.filter(esCar);
+    const alq = items.filter(esAlq).sort((a, b) => b.monto - a.monto), fij = items.filter(esFijo).sort((a, b) => b.monto - a.monto), otros = items.filter(it => !esAlq(it) && !esFijo(it) && !esAsc(it) && !esCar(it)).sort((a, b) => b.monto - a.monto);
     const tAlq = alq.reduce((a, it) => a + (+it.monto || 0), 0), tFij = fij.reduce((a, it) => a + (+it.monto || 0), 0);
     doc.getElementById('ingresosVariosDetalleList').innerHTML =
       (alq.length ? fila('Áreas sociales, sillas y mesas (' + alq.length + ')', tAlq) + alq.map(it => fila(String(it.concepto).replace(/^Alquiler\s+/i, ''), it.monto, true)).join('') + resumenAlq(tAlq) : '') +
       (fij.length ? (alq.length ? '<div style="height:6px"></div>' : '') + fila('Alquileres fijos (' + fij.length + ')', tFij) + fij.map(it => fila(it.concepto, it.monto, true)).join('') + anioDe(esFijo) : '') +
-      (otros.length ? (alq.length || fij.length ? '<div style="height:6px"></div>' : '') + otros.map(it => fila(it.concepto, it.monto)).join('') : '');
+      grupo('Cuota de ascensor', asc) + grupo('Multas y cargos extra', car) +
+      (otros.length ? (alq.length || fij.length || asc.length || car.length ? '<div style="height:6px"></div>' : '') + otros.map(it => fila(it.concepto, it.monto)).join('') : '');
   } else {
     detalleBox.classList.add('hidden');
     doc.getElementById('ingresosVariosDetalleList').innerHTML = '';
@@ -7911,7 +7919,16 @@ function computeDeferredContributions() {
   return porMes;
 }
 
+/* Une las partes repetidas de un recibo repartido varias veces (mismo depósito, mismo concepto): una sola línea por concepto y depósito. */
+function lukaCompactarPartes() { const D = DATA.diario || []; let n = 0; const G = {}, out = [];
+  D.forEach(e => { if (!e || !e.pagoId || !e.parte || e.hist) { out.push(e); return; }
+    const base = String(e.motivo || '').replace(/ · parte \d+\/\d+$/, ''), k = e.pagoId + '|' + e.fecha + '|' + (e.categoria || '') + '|' + base + '|' + (e.excluidoPanel ? 1 : 0);
+    if (G[k]) { G[k].monto = Math.round(((+G[k].monto || 0) + (+e.monto || 0)) * 100) / 100; n++; } else { G[k] = e; out.push(e); } });
+  if (n) DATA.diario = out; return n; }
+window.lukaCompactarPartes = lukaCompactarPartes;
 function buildPanelData() {
+  try { lukaCompactarPartes(); } catch (e) {}
+  const cargoNom = {}; try { (DATA.deptos || []).forEach(d => (d.pagos_registrados || []).forEach(p => { const c = (p._anula && p._anula.cargos) || []; if (c.length) cargoNom[p.id] = c.map(x => x.nombre).filter(Boolean).join(', '); })); } catch (e) {}
   const months = {};
   const esperado = DATA.deptos.length * DATA.config.expensaMensual;
   const deferred = computeDeferredContributions();
@@ -7969,7 +7986,8 @@ function buildPanelData() {
       T.ingresoAscensor += e.monto;
       M.ingresosAscensorItems.push({ concepto: e.motivo, monto: e.monto });
     } else {
-      M.ingresosVariosItems.push({ concepto: e.motivo, monto: e.monto, reservaId: e.reservaId || '', desdeBanco: e.desdeBanco || '' });
+      let con = e.motivo; if (e.categoria === 'cargo' && e.pagoId && cargoNom[e.pagoId]) con = String(con || '').replace(/Multas y cargos extra/, cargoNom[e.pagoId]);
+      M.ingresosVariosItems.push({ concepto: con, monto: e.monto, reservaId: e.reservaId || '', desdeBanco: e.desdeBanco || '', categoria: e.categoria || '' });
       T.ingresosExtra += e.monto;
     }
   });
@@ -30458,7 +30476,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
      El extracto es la verdad: todo lo cargado y corregido en auditoría debe estar en el Panel financiero (que sale del Reporte diario).
      Cruce: recibos enlazados, reservas enlazadas (el depósito puede incluir la garantía, que no es ingreso), enlaces a mano,
      mismo monto y fecha; si un depósito junta varios conceptos, se completa con otros registros del Panel que sumen la diferencia. */
-  function pvbLimpiar(){ var b=B.D(), n=0; /* lo agregado desde el banco se quita cuando ese depósito ya tiene su recibo o su reserva */
+  function pvbLimpiar(){ var b=B.D(), n=0; try{ n+=lukaCompactarPartes(); }catch(e){} /* lo agregado desde el banco se quita cuando ese depósito ya tiene su recibo o su reserva */
     var cub={}; b.movs.forEach(function(m){ if(m.pagoId||m.ref) cub[m.id]=1; });
     var D=DATA.diario||[], L=D.filter(function(e){ return !(e.desdeBanco&&!e.complemento&&cub[e.desdeBanco]&&(n++,true)); }); if(n){ DATA.diario=L; b.movs.forEach(function(m){ if(cub[m.id]&&m.panelIds) m.panelIds=m.panelIds.filter(function(k){ return !/^e:/.test(k)||L.some(function(e){ return 'e:'+e.id===k; }); }); }); }
     return n; }
@@ -30633,13 +30651,14 @@ button.lkrp-b:hover{border-color:#1E4E86}
     c.querySelectorAll('[data-pv-add]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvAdd); if(!m||typeof agregarMovimientoDiario!=='function') return; agregar(m); B.guardar('Agregado al Panel'); refrescar(); }; });
     c.querySelectorAll('[data-pv-adddif]').forEach(function(x){ x.onclick=function(){ var m=B.mov(x.dataset.pvAdddif), df=+x.dataset.pvDif; if(!m||!(df>0)) return; var mot=prompt('Concepto de los '+money(df)+' que faltan en el Panel:',(m.concepto||B.titulo(m.glosa||''))); if(mot===null) return; agregar(m,df,mot||undefined,true); B.guardar('Agregado al Panel'); refrescar(); }; });
     /* repartir los registros de un recibo según sus depósitos del extracto (montos y fechas del banco) */
-    var repartir=function(pid){ var E=(DATA.diario||[]).filter(function(e){ return e.pagoId===pid&&!e.hist; }); if(!E.length) return false;
+    var repartir=function(pid){ var E0=(DATA.diario||[]).filter(function(e){ return e.pagoId===pid&&!e.hist; }); if(!E0.length) return false;
+      var GE={}, E=[]; E0.forEach(function(e){ var k=(e.categoria||'')+'|'+String(e.motivo||'').replace(/ · parte \d+\/\d+$/,''); if(!GE[k]){ GE[k]=Object.assign({},e,{monto:0,motivo:k.split('|').slice(1).join('|')}); delete GE[k].parte; E.push(GE[k]); } GE[k].monto=r2(GE[k].monto+(+e.monto||0)); });
       var dp=b.movs.filter(function(m){ return !m.anulado&&m.tipo==='ingreso'&&m.pagoId&&String(m.pagoId).split(',').indexOf(pid)>=0; }).sort(function(a,z){ return a.fecha<z.fecha?-1:1; });
       var T=r2(E.reduce(function(a,e){ return a+(+e.monto||0); },0)), TD=r2(dp.reduce(function(a,m){ return a+Math.abs(m.imp); },0)); if(dp.length<2||Math.abs(T-TD)>=0.01) return false;
       var nuevos=[]; dp.forEach(function(m,i){ var por=Math.abs(m.imp)/T, acum=0;
         E.forEach(function(e,j){ var v=(j===E.length-1)?r2(Math.abs(m.imp)-acum):r2((+e.monto||0)*por); acum=r2(acum+v); if(v<0.005) return;
           DATA.diarioCounter=(DATA.diarioCounter||0)+1; nuevos.push(Object.assign({},e,{id:'m'+DATA.diarioCounter,fecha:m.fecha,monto:v,parte:(i+1)+'/'+dp.length,motivo:String(e.motivo||'').replace(/ · parte \d+\/\d+$/,'')+' · parte '+(i+1)+'/'+dp.length})); }); });
-      DATA.diario=DATA.diario.filter(function(e){ return E.indexOf(e)<0; }).concat(nuevos); return true; };
+      DATA.diario=DATA.diario.filter(function(e){ return E0.indexOf(e)<0; }).concat(nuevos); return true; };
     c.querySelectorAll('[data-pv-ex]').forEach(function(x){ x.onclick=function(){ var g=G[x.dataset.pvEx]; if(!g) return; var del=[]; ent(g).forEach(function(e){ if(e.desdeBanco) del.push(e.id); else { e.excluidoPanel=true; e.excluidoFecha=new Date().toISOString(); } }); if(del.length) DATA.diario=DATA.diario.filter(function(e){ return del.indexOf(e.id)<0; }); B.guardar('Sacado del Panel'); refrescar(); }; });
     c.querySelectorAll('[data-pv-inc]').forEach(function(x){ x.onclick=function(){ var e=(DATA.diario||[]).filter(function(z){ return z.id===x.dataset.pvInc; })[0]; if(!e) return; delete e.excluidoPanel; delete e.excluidoFecha; B.guardar('Vuelve a contar en el Panel'); refrescar(); }; });
     c.querySelectorAll('[data-pv-split]').forEach(function(x){ x.onclick=function(){ if(repartir(x.dataset.pvSplit)){ B.log('Repartió en el Panel un recibo pagado en partes, como en el extracto'); B.guardar('Recibo repartido como en el extracto'); refrescar(); } }; });
@@ -31746,7 +31765,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228123220'; window.LUKA_BUILD=B;
+(function(){ var B='20261228130516'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
