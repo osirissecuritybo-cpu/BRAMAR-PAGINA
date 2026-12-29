@@ -29658,7 +29658,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 (function(){
   if(window.__lkBancoUI) return; window.__lkBancoUI=1;
   var B=window.lkBanco, $=B.$, esc=B.esc, money=B.money, num=B.num, norm=B.norm, r2=B.r2, fCorta=B.fCorta, mesTxt=B.mesTxt;
-  var TABS=[['resumen','Resumen'],['importar','Importar'],['movs','Movimientos'],['pend','Por clasificar'],['sinp','Sin pareja'],['comp','Comprobantes'],['ing','Ingresos'],['egr','Egresos'],['cxp','Por pagar'],['proy','Proyectos'],['dep','Departamentos'],['reglas','Reglas'],['conc','Conciliación'],['pvb','Panel vs extracto'],['rep','Reportes'],['conf','Configuración']];
+  var TABS=[['resumen','Resumen'],['importar','Importar'],['movs','Movimientos'],['pend','Por clasificar'],['sinp','Sin pareja'],['comp','Comprobantes'],['ing','Ingresos'],['egr','Egresos'],['cxp','Por pagar'],['proy','Proyectos'],['dep','Departamentos'],['reglas','Reglas'],['conc','Conciliación'],['pvb','Panel vs extracto'],['gar','Garantías'],['rep','Reportes'],['conf','Configuración']];
   var S=B.S={tab:'resumen',per:{modo:'todo',mes:'',anio:'',tri:'',desde:'',hasta:''},f:{q:'',tipo:'',cat:'',sub:'',proy:'',centro:'',dep:'',bloque:'',estado:'',cuenta:'',extra:''},sel:{},lim:200,orden:{k:'fecha',d:-1},imp:null,det:null};
 
   /* ---------------- periodo ---------------- */
@@ -30764,6 +30764,47 @@ button.lkrp-b:hover{border-color:#1E4E86}
   };
 
   /* ---------------- Cuentas por pagar ---------------- */
+  /* Garantías: cada depósito de alquiler con su devolución. Al confirmar queda en el historial de áreas sociales como una reserva con su garantía devuelta. */
+  PANT.gar=function(c){ var r=B.rango(), P=B.garantiaPares().filter(function(p){ var f=(p.dep||p.dev).fecha; return f>=r[0]&&f<=r[1]; }).sort(function(a,b){ return (a.dep||a.dev).fecha<(b.dep||b.dev).fecha?1:-1; });
+    var AR=(DATA.config&&Array.isArray(DATA.config.areasLuka))?DATA.config.areasLuka:[], RS=Array.isArray(DATA.reservasSociales)?DATA.reservasSociales:[];
+    var adiv=function(m){ var t=((m.concepto||'')+' '+(m.glosa||'')+' '+(m.sub||'')).toLowerCase(); var a=AR.filter(function(x){ var n=String(x.nombre||'').toLowerCase(); return n&&(t.indexOf(n)>=0||(/churras/.test(n)&&/churras/.test(t))||(/sal[oó]n/.test(n)&&/sal[oó]n/.test(t))||(/piscina/.test(n)&&/piscina/.test(t))); })[0]; return a||null; };
+    var reg=P.filter(function(p){ return p.rv; }), pen=P.filter(function(p){ return !p.rv&&p.dep; }), sol=P.filter(function(p){ return p.sola; });
+    var fila=function(p,i){ var a=p.dep, d=p.dev, alq=a?r2(a.imp-p.gar):0, dep=(a&&a.deptos&&a.deptos[0])||(d&&d.deptos&&d.deptos[0])||'', ar=a?adiv(a):null;
+      var cand=!p.rv&&a?RS.filter(function(x){ return !x.estado||x.estado!=='Cancelada'; }).filter(function(x){ var f=String(x.fecha||x.inicio||'').slice(0,10), df=Math.abs((new Date(f)-new Date(a.fecha))/864e5); return f&&df<=30&&(!dep||String(x.depto||'').toUpperCase()===String(dep).toUpperCase())&&!B.D().movs.some(function(o){ return o.ref==='r:'+x.id; }); })[0]:null;
+      return '<div class="gr-r"><div class="gr-c"><b>'+(a?fCorta(a.fecha)+' · '+esc(B.titulo(a.contra||''))+(dep?' · Depto '+esc(dep):''):'Devolución sin depósito encontrado')+'</b>'+
+        (a?'<span>Depósito '+num(a.imp)+' = alquiler <b>'+num(alq)+'</b> + garantía <b>'+num(p.gar)+'</b></span>':'')+
+        (d?'<span>Devolución '+fCorta(d.fecha)+' · '+num(Math.abs(d.imp))+(d.contra?' a '+esc(B.titulo(d.contra)):'')+'</span>':'<span class="x">Sin devolución en el extracto</span>')+
+        (p.rv?'<span class="ok">En el historial de áreas sociales: '+esc(p.rv.areaNombre||'')+' · '+fCorta(String(p.rv.fecha||'').slice(0,10))+'</span>':'')+'</div>'+
+        (p.rv?'':a?'<div class="gr-f">'+(cand?'<button type="button" class="lba-btn" data-gr-link="'+i+'" data-rv="'+esc(cand.id)+'">Enlazar a la reserva del '+fCorta(String(cand.fecha||'').slice(0,10))+'</button>':'')+
+          '<select data-gr-area="'+i+'"><option value="">Área…</option>'+AR.map(function(x){ return '<option value="'+esc(x.id)+'"'+(ar&&ar.id===x.id?' selected':'')+'>'+esc(x.nombre)+'</option>'; }).join('')+'</select>'+
+          '<input data-gr-dep="'+i+'" placeholder="Depto" value="'+esc(dep)+'">'+
+          '<button type="button" class="lba-btn pri" data-gr-ok="'+i+'">Confirmar y registrar</button></div>':'<div class="gr-f"><button type="button" class="lba-btn" data-pv-det="'+esc(d.id)+'">Abrir</button></div>')+'</div>'; };
+    var L=pen.concat(sol).concat(reg);
+    c.innerHTML='<style>.gr-r{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #EEF2F7}.gr-c{display:flex;flex-direction:column;gap:3px;font-size:13px;color:#0B2440;min-width:0}.gr-c span{color:#5B6B7F;font-size:12.5px}.gr-c .ok{color:#1F4FD1}.gr-c .x{color:#B42318}.gr-f{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gr-f select,.gr-f input{min-height:44px;border:1px solid #D5DCE5;border-radius:10px;padding:0 10px;font:inherit;font-size:13px}.gr-f input{width:90px}.gr-f button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #C9D4E5;background:#fff;color:#0B2440;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.gr-f button.pri{background:#1F4FD1;border-color:#1F4FD1;color:#fff}.gr-h{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:#5B6B7F;margin:4px 0 10px}.gr-h b{color:#0B2440}</style>'+
+      '<h3 class="lba-h3">Garantías de áreas sociales</h3><p class="lba-mut">Cada depósito de alquiler con su devolución de garantía. Al confirmar, queda en el historial de áreas sociales como una reserva con su garantía devuelta, y el depósito y la devolución quedan enlazados.</p>'+
+      '<div class="gr-h"><span>Por confirmar: <b>'+pen.length+'</b></span><span>Registradas: <b>'+reg.length+'</b></span>'+(sol.length?'<span>Devoluciones sin depósito: <b>'+sol.length+'</b></span>':'')+'</div>'+
+      (L.length?L.map(function(p){ return fila(p,P.indexOf(p)); }).join(''):'<div class="lba-vacio">No hay garantías en este periodo.</div>');
+    var guardar=function(t){ B.guardar(t); try{ if(window.renderAreasSociales) window.renderAreasSociales(); }catch(e){} B.pintar(); };
+    var devH=function(rv,p){ var d=p.dev; if(!d) return; rv.garDev=rv.garDev||{estado:'pendiente',historial:[]}; rv.garDev.historial=rv.garDev.historial||[];
+      DATA.garDevCounter=(DATA.garDevCounter||0)+1; var no='DG-'+String(DATA.garDevCounter).padStart(5,'0');
+      rv.garDev.historial.push({no:no,fecha:d.fecha,monto:Math.abs(d.imp),garantia:p.gar,metodo:'Transferencia',destino:B.titulo(d.contra||''),obs:'Registrada desde el extracto',area:rv.areaNombre||'',fechaEvento:rv.fecha||''});
+      var dv=rv.garDev.historial.reduce(function(a,h){ return a+(+h.monto||0); },0); rv.garDev.estado=dv>=p.gar-0.004?'devuelta':'parcial';
+      d.ref='g:'+no; d.cat=d.cat||'Devoluciones'; d.sub=d.sub||'Devoluciones de garantías'; if(d.estado!=='verificado') d.estado='clasificado'; B.histo(d,'Enlazada a la devolución '+no+' de la reserva '+(rv.areaNombre||'')); };
+    c.querySelectorAll('[data-gr-ok]').forEach(function(bt){ bt.onclick=function(){ var i=+bt.dataset.grOk, p=P[i], a=p.dep, ar=AR.filter(function(x){ return x.id===c.querySelector('[data-gr-area="'+i+'"]').value; })[0], dep=c.querySelector('[data-gr-dep="'+i+'"]').value.trim();
+      if(!ar) return B.toast('Elija el área.','info'); var alq=r2(a.imp-p.gar);
+      DATA.reservasSociales=Array.isArray(DATA.reservasSociales)?DATA.reservasSociales:[]; DATA.reservaCounter=(DATA.reservaCounter||0)+1;
+      var rv={id:'r'+DATA.reservaCounter,creado:new Date().toISOString(),depto:dep,responsable:B.titulo(a.contra||''),evento:'',areaId:ar.id,areaNombre:ar.nombre,tramoLabel:'',inicio:a.fecha+'T12:00',fin:'',fecha:a.fecha,monto:alq,garantia:p.gar,extras:0,estado:'Confirmada',
+        obs:'Registrada desde Banco y auditoría: depósito '+fCorta(a.fecha)+(p.dev?' y devolución '+fCorta(p.dev.fecha):''),origenBanco:true,
+        pago:{no:'',fecha:a.fecha,metodo:'Transferencia',lineas:[{concepto:'Alquiler · '+ar.nombre,monto:alq}],garantia:p.gar,total:a.imp},garDev:{estado:'pendiente',historial:[]}};
+      DATA.reservasSociales.push(rv); devH(rv,p);
+      a.ref='r:'+rv.id; if(!a.cat||/garant/i.test(a.cat)) a.cat='Áreas sociales'; if(dep&&!(a.deptos||[]).length) a.deptos=[dep]; if(a.estado!=='verificado') a.estado='clasificado'; B.histo(a,'Registrado en el historial de áreas sociales: alquiler '+num(alq)+' + garantía '+num(p.gar));
+      guardar('Registrado en el historial de áreas sociales'); }; });
+    c.querySelectorAll('[data-gr-link]').forEach(function(bt){ bt.onclick=function(){ var p=P[+bt.dataset.grLink], rv=RS.filter(function(x){ return x.id===bt.dataset.rv; })[0]; if(!rv) return;
+      var a=p.dep; if(!(+rv.garantia>0)) rv.garantia=p.gar; rv.pago=rv.pago||{no:'',fecha:a.fecha,metodo:'Transferencia',lineas:[{concepto:'Alquiler · '+(rv.areaNombre||''),monto:r2(a.imp-p.gar)}],garantia:p.gar,total:a.imp};
+      if(!((rv.garDev&&rv.garDev.historial)||[]).length) devH(rv,p); a.ref='r:'+rv.id; if(a.estado!=='verificado') a.estado='clasificado'; B.histo(a,'Enlazado a la reserva '+(rv.areaNombre||'')+' del '+fCorta(String(rv.fecha||'').slice(0,10)));
+      guardar('Enlazado a la reserva'); }; });
+    c.querySelectorAll('[data-pv-det]').forEach(function(bt){ bt.onclick=function(){ B.abrirDet(bt.dataset.pvDet); }; });
+  };
   PANT.cxp=function(c){ var b=B.D(), hoyS=B.hoy(), verP=!!S.cxpVerPag;
     var P=b.cxp.filter(function(x){ return !x.pagado; }).sort(function(a,x){ return (a.vence||a.fecha||'')<(x.vence||x.fecha||'')?-1:1; }), PG=b.cxp.filter(function(x){ return x.pagado; }).sort(function(a,x){ return (a.pagadoFecha||'')<(x.pagadoFecha||'')?1:-1; });
     var tot=r2(P.reduce(function(s,x){ return s+(+x.monto||0); },0)), venc=P.filter(function(x){ return x.vence&&x.vence<hoyS; }), tv=r2(venc.reduce(function(s,x){ return s+(+x.monto||0); },0));
@@ -31114,16 +31155,23 @@ button.lkrp-b:hover{border-color:#1E4E86}
     return ['Otros gastos',sb||c||'Sin clasificar']; };
   /* Garantía metida en un depósito de alquiler: si entra 380 por la churrasquera y días después sale una devolución de garantía de 200
      a la misma persona o depto, el depósito era 180 de alquiler + 200 de garantía. Devuelve {movId: monto de garantía dentro}. */
-  B.garantiaEnAlquiler=function(){ var b=B.D(), out={}, usado={}, RS={}; (DATA.reservasSociales||[]).forEach(function(r){ if(r&&r.id) RS[r.id]=r; });
+  B.garantiaEnAlquiler=function(){ var out={}; B.garantiaPares().forEach(function(p){ if(p.dep&&p.gar>0) out[p.dep.id]=p.gar; }); return out; };
+  /* parejas depósito de alquiler ↔ devolución de garantía; también los depósitos ya enlazados a una reserva con garantía */
+  B.garantiaPares=function(){ var b=B.D(), P=[], usado={}, RS={}; (DATA.reservasSociales||[]).forEach(function(r){ if(r&&r.id) RS[r.id]=r; });
     var esDev=function(m){ var c=m.cat||(m.sug&&m.sug.cat)||'', t=(m.sub||'')+' '+(m.concepto||'')+' '+(m.glosa||''); return m.imp<0&&((c==='Devoluciones'&&/garant/i.test(t))||(!c&&/devoluci[oó]n de garant|garantia/i.test(t))); };
     var esAlq=function(m){ var c=m.cat||(m.sug&&m.estado!=='clasificado'&&m.sug.cat)||''; if(c==='Garantías') return false; return m.imp>0&&(/áreas sociales|alquiler/i.test(c)||/alquiler|churrasquera|sal[oó]n|parrilla|quincho|piscina|garant/i.test((m.concepto||'')+' '+(m.glosa||''))); };
     var yaSep=function(m){ if(!(m.ref&&/^r:/.test(m.ref))) return false; var rv=RS[m.ref.slice(2)]; return !!(rv&&(+((rv.pago&&rv.pago.garantia!=null)?rv.pago.garantia:rv.garantia)||0)>0); };
     var A=b.movs.filter(function(m){ return !m.anulado&&esAlq(m)&&!yaSep(m); });
-    b.movs.filter(function(m){ return !m.anulado&&esDev(m); }).sort(B.orden).forEach(function(d){ var v=Math.abs(d.imp), dd=d.deptos||[];
+    var GN={}; (DATA.reservasSociales||[]).forEach(function(r){ ((r.garDev&&r.garDev.historial)||[]).forEach(function(h){ if(h.no) GN['g:'+h.no]=1; }); });
+    b.movs.filter(function(m){ return !m.anulado&&esDev(m)&&!GN[m.ref]; }).sort(B.orden).forEach(function(d){ var v=Math.abs(d.imp), dd=d.deptos||[];
       var C=A.filter(function(a){ if(usado[a.id]) return false; var df=Math.round((new Date(d.fecha)-new Date(a.fecha))/864e5); if(df<0||df>90) return false; if(a.imp-v<0.009) return false;
         return (a.contra&&d.contra&&B.mismoNombre(a.contra,d.contra))||(dd.length&&(a.deptos||[]).some(function(x){ return dd.indexOf(x)>=0; })); });
-      if(!C.length) return; C.sort(function(x,y){ return y.fecha<x.fecha?-1:1; }); var a=C[0]; usado[a.id]=1; out[a.id]=r2(v); });
-    return out; };
+      if(!C.length){ P.push({dev:d,gar:0,sola:1}); return; } C.sort(function(x,y){ return y.fecha<x.fecha?-1:1; }); var a=C[0]; usado[a.id]=1; P.push({dep:a,dev:d,gar:r2(v)}); });
+    /* ya registradas: depósito enlazado a una reserva que tiene garantía */
+    b.movs.forEach(function(m){ if(m.anulado||m.imp<=0||!(m.ref&&/^r:/.test(m.ref))) return; var rv=RS[m.ref.slice(2)]; if(!rv) return; var g=+((rv.pago&&rv.pago.garantia!=null)?rv.pago.garantia:rv.garantia)||0; if(g<=0||m.imp-g<-0.004) return;
+      var H=(rv.garDev&&rv.garDev.historial)||[], dv=null; H.forEach(function(h){ var x=b.movs.filter(function(o){ return o.ref==='g:'+h.no; })[0]; if(x) dv=x; });
+      P.push({dep:m,dev:dv,gar:r2(g),rv:rv}); });
+    return P; };
   /* un egreso en líneas para el informe: la reposición de caja chica se abre en sus gastos */
   B.explotarCaja=function(m){ var con=m.concepto||(m.sug&&m.estado!=='clasificado'&&m.sug.concepto)||B.titulo(m.glosa||m.desc||''), v=Math.abs(m.imp), cat=m.cat||(m.sug&&m.estado!=='clasificado'&&m.sug.cat)||'', sb=m.sub||(m.cat?'':(m.sug&&m.sug.sub)||'');
     if(cat==='Devoluciones'&&/garant/i.test(sb+' '+con)) return [{f:m.fecha,c:con,v:v,gar:1}];
@@ -31909,7 +31957,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261229104553'; window.LUKA_BUILD=B;
+(function(){ var B='20261229105112'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
