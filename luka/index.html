@@ -8053,6 +8053,7 @@ function panelBancoMes() {
   const esGar = m => { const ct = m.cat || (m.sug && m.sug.cat) || '', sb = m.sub || (m.sug && m.sug.sub) || ''; return ct === 'Garantías' || (ct === 'Devoluciones' && /garant/i.test(sb + ' ' + (m.concepto || ''))) || (!ct && /devoluci[oó]n de garant/i.test((m.concepto || '') + ' ' + (m.glosa || ''))); };
   const ult = k => { const y = +k.slice(0, 4), mo = +k.slice(5, 7); return k + '-' + String(new Date(y, mo, 0).getDate()).padStart(2, '0'); };
   const R = {}, ctas = {}, RS = {}; (DATA.reservasSociales || []).forEach(r => { if (r && r.id) RS[r.id] = r; });
+  let GA = {}; try { GA = (window.lkBanco && window.lkBanco.garantiaEnAlquiler) ? window.lkBanco.garantiaEnAlquiler() : {}; } catch (e) {}
   b.movs.forEach(m => { if (!m || m.anulado || !m.fecha) return; const k = String(m.fecha).slice(0, 7); const X = R[k] || (R[k] = { ing: 0, egr: 0, garIn: 0, garOut: 0, nGarIn: 0, nGarOut: 0, n: 0, exp: 0, nExp: 0, expSub: {}, LE: [], LV: [], LG: [] });
     const nom = (t) => String(m.concepto || (m.sug && m.sug.concepto) || (window.lkBanco && window.lkBanco.titulo ? window.lkBanco.titulo(m.glosa || m.desc || '') : (m.glosa || m.desc || '')) || t).trim() || t; (ctas[k] = ctas[k] || {})[m.cuenta || ''] = 1;
     if (esInt(m)) return; const v = +m.imp || 0; X.n++;
@@ -8062,6 +8063,9 @@ function panelBancoMes() {
       if (g > 0 && v - g > -0.004) { const tot = rv.pago && rv.pago.total ? +rv.pago.total : 0; if (!tot || Math.abs(tot - v) < 0.01 || Math.abs(v - g) < 0.01) { X.garIn += g; X.nGarIn++; X.ing += v - g;
         if (v - g > 0.004) X.LV.push({ concepto: 'Alquiler ' + (rv.areaNombre || 'área social') + (rv.depto ? ' · Depto ' + rv.depto : ''), monto: Math.round((v - g) * 100) / 100, desdeBanco: m.id, reservaId: rv.id });
         X.LV.push({ concepto: 'Garantía recibida · ' + (rv.areaNombre || 'área social') + (rv.depto ? ' · Depto ' + rv.depto : ''), monto: g, desdeBanco: m.id, categoria: 'garantia' }); return; } } }
+    if (v > 0 && GA[m.id] && v - GA[m.id] > -0.004) { const g = GA[m.id]; X.garIn += g; X.nGarIn++; X.ing += v - g;
+      if (v - g > 0.004) X.LV.push({ concepto: nom('Alquiler') + ' (alquiler)', monto: Math.round((v - g) * 100) / 100, desdeBanco: m.id, categoria: m.cat || '' });
+      X.LV.push({ concepto: 'Garantía recibida · ' + nom('Alquiler'), monto: g, desdeBanco: m.id, categoria: 'garantia' }); return; }
     if (v > 0) { X.ing += v; if (/^expensas/i.test(m.cat || '')) { X.exp += v; X.nExp++; const sb = m.sub || 'Expensas'; X.expSub[sb] = Math.round(((X.expSub[sb] || 0) + v) * 100) / 100;
         X.LE.push({ concepto: nom('Expensas'), monto: v, categoria: /atrasad/i.test(sb) ? 'morosidad' : /adelant/i.test(sb) ? 'adelantado' : 'actual', desdeBanco: m.id }); }
       else X.LV.push({ concepto: nom(m.cat || 'Ingreso'), monto: v, desdeBanco: m.id, categoria: m.cat || '', reservaId: (m.ref && /^r:/.test(m.ref)) ? m.ref.slice(2) : '' }); }
@@ -31108,6 +31112,18 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if(c==='Gastos administrativos'||c==='Gastos bancarios'||c==='Transporte') return ['Administración y otros',c];
     for(var i=0;i<KW.length;i++){ if(KW[i][1].test(t)) return [KW[i][0],c&&c!=='Otros egresos'&&c!=='Caja chica'?(sb||c):'Varios']; }
     return ['Otros gastos',sb||c||'Sin clasificar']; };
+  /* Garantía metida en un depósito de alquiler: si entra 380 por la churrasquera y días después sale una devolución de garantía de 200
+     a la misma persona o depto, el depósito era 180 de alquiler + 200 de garantía. Devuelve {movId: monto de garantía dentro}. */
+  B.garantiaEnAlquiler=function(){ var b=B.D(), out={}, usado={}, RS={}; (DATA.reservasSociales||[]).forEach(function(r){ if(r&&r.id) RS[r.id]=r; });
+    var esDev=function(m){ var c=m.cat||(m.sug&&m.sug.cat)||'', t=(m.sub||'')+' '+(m.concepto||'')+' '+(m.glosa||''); return m.imp<0&&((c==='Devoluciones'&&/garant/i.test(t))||(!c&&/devoluci[oó]n de garant|garantia/i.test(t))); };
+    var esAlq=function(m){ var c=m.cat||(m.sug&&m.estado!=='clasificado'&&m.sug.cat)||''; if(c==='Garantías') return false; return m.imp>0&&(/áreas sociales|alquiler/i.test(c)||/alquiler|churrasquera|sal[oó]n|parrilla|quincho|piscina|garant/i.test((m.concepto||'')+' '+(m.glosa||''))); };
+    var yaSep=function(m){ if(!(m.ref&&/^r:/.test(m.ref))) return false; var rv=RS[m.ref.slice(2)]; return !!(rv&&(+((rv.pago&&rv.pago.garantia!=null)?rv.pago.garantia:rv.garantia)||0)>0); };
+    var A=b.movs.filter(function(m){ return !m.anulado&&esAlq(m)&&!yaSep(m); });
+    b.movs.filter(function(m){ return !m.anulado&&esDev(m); }).sort(B.orden).forEach(function(d){ var v=Math.abs(d.imp), dd=d.deptos||[];
+      var C=A.filter(function(a){ if(usado[a.id]) return false; var df=Math.round((new Date(d.fecha)-new Date(a.fecha))/864e5); if(df<0||df>90) return false; if(a.imp-v<0.009) return false;
+        return (a.contra&&d.contra&&B.mismoNombre(a.contra,d.contra))||(dd.length&&(a.deptos||[]).some(function(x){ return dd.indexOf(x)>=0; })); });
+      if(!C.length) return; C.sort(function(x,y){ return y.fecha<x.fecha?-1:1; }); var a=C[0]; usado[a.id]=1; out[a.id]=r2(v); });
+    return out; };
   /* un egreso en líneas para el informe: la reposición de caja chica se abre en sus gastos */
   B.explotarCaja=function(m){ var con=m.concepto||(m.sug&&m.estado!=='clasificado'&&m.sug.concepto)||B.titulo(m.glosa||m.desc||''), v=Math.abs(m.imp), cat=m.cat||(m.sug&&m.estado!=='clasificado'&&m.sug.cat)||'', sb=m.sub||(m.cat?'':(m.sug&&m.sug.sub)||'');
     if(cat==='Devoluciones'&&/garant/i.test(sb+' '+con)) return [{f:m.fecha,c:con,v:v,gar:1}];
@@ -31120,7 +31136,8 @@ button.lkrp-b:hover{border-color:#1E4E86}
     if(id==='ges'){ var GR=B.grupoGestion, ex=B.explotarCaja;
       var EG=[]; E.forEach(function(m){ ex(m).forEach(function(x){ EG.push(x); }); });
       var esGarM=function(m){ return m.cat==='Garantías'||(m.cat==='Devoluciones'&&/garant/i.test((m.sub||'')+' '+(m.concepto||''))); };
-      var IG=I.filter(function(m){ return !esGarM(m); }), EGs=EG.filter(function(x){ return !x.gar; }), gI=r2(I.filter(esGarM).reduce(function(a,m){ return a+m.imp; },0)), gE=r2(EG.filter(function(x){ return x.gar; }).reduce(function(a,x){ return a+x.v; },0));
+      var GA=B.garantiaEnAlquiler(), gEmb=0;
+      var IG=I.filter(function(m){ return !esGarM(m); }).map(function(m){ if(!GA[m.id]) return m; gEmb+=GA[m.id]; return Object.assign({},m,{imp:r2(m.imp-GA[m.id])}); }), EGs=EG.filter(function(x){ return !x.gar; }), gI=r2(I.filter(esGarM).reduce(function(a,m){ return a+m.imp; },0)+gEmb), gE=r2(EG.filter(function(x){ return x.gar; }).reduce(function(a,x){ return a+x.v; },0));
       var ingG=function(m){ var c=m.cat||(m.sug&&m.estado!=='clasificado'&&m.sug.cat)||'', sb=m.sub||'';
         if(/^expensas/i.test(c)) return /adelant/i.test(sb)?['Expensas','Adelantadas']:/atrasad|antigu/i.test(sb)?['Expensas','Atrasadas (meses anteriores)']:/anterior/i.test(sb)?['Expensas','Del mes anterior']:['Expensas','Del mes'];
         if(/áreas sociales|alquiler/i.test(c)) return ['Alquileres y áreas sociales',/áreas sociales/i.test(c)?'Áreas sociales':'Alquileres fijos'];
@@ -31144,7 +31161,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
       AI.ord.forEach(function(g){ var A=AI.G[g], F=[]; A.so.sort(function(a,b){ return A.s[b]-A.s[a]; }).forEach(function(sb){ F.push([sb,r2(A.s[sb]),pc(A.s[sb],A.t)]); }); F.push({b:1,v:['Total '+g.toLowerCase(),r2(A.t),pc(A.t,tI)]}); R.grupos.push({titulo:'Ingresos: '+g,filas:F}); });
       var cu=B.D().cuentas.length>1&&!S.f.cuenta, sd=cu?{ini:null,fin:null}:B.saldos(L);
       R.resumen=[['Saldo inicial',sd.ini==null?'-':money(sd.ini),'',sd.ini],['Ingresos',money(tI),'b',tI],['Gastos',money(tE),'',tE],[dR<0?'Déficit':'Superávit',(dR<0?'-':'+')+money(Math.abs(dR)),dR<0?'m':'b',dR],['Saldo final',sd.fin==null?'-':money(sd.fin),'',sd.fin]];
-      var NG=[]; if(gI||gE) NG.push('Garantías de áreas sociales (entran y salen de la cuenta, no son ingreso ni gasto): recibidas '+money(gI)+', devueltas '+money(gE)+'.');
+      var NG=[]; if(gI||gE) NG.push('Garantías de áreas sociales (entran y salen de la cuenta, no son ingreso ni gasto): recibidas '+money(gI)+', devueltas '+money(gE)+'.'+(gEmb?' De lo recibido, '+money(r2(gEmb))+' venía junto con el alquiler en el mismo depósito y se separó por su devolución.':''));
       var cc=EG.filter(function(x){ return x.cc; }).length; if(cc) NG.push('Las reposiciones de caja chica se reparten en sus gastos ('+cc+' gastos de caja chica en sus grupos).');
       var sc=L.filter(function(m){ return !B.esInterno(m)&&!m.cat; }).length; if(sc) NG.push(sc+' movimiento(s) todavía sin clasificar: se agrupan por su sugerencia o su glosa.');
       if(sd.ini!=null&&sd.fin!=null){ var dif=r2(sd.ini+tI+gI-tE-gE-sd.fin+r2(L.filter(B.esInterno).reduce(function(a,m){ return a+m.imp; },0))); NG.push(Math.abs(dif)<0.01?'Cuadra: saldo inicial + ingresos − gastos (y garantías) = saldo final.':'Diferencia con el saldo final: '+money(dif)+'.'); }
@@ -31892,7 +31909,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261229104328'; window.LUKA_BUILD=B;
+(function(){ var B='20261229104553'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
