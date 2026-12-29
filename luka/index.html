@@ -31075,7 +31075,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 (function(){
   if(window.__lkBancoRep) return; window.__lkBancoRep=1;
   var B=window.lkBanco, S=B.S, PANT=B.PANT, $=B.$, esc=B.esc, money=B.money, num=B.num, norm=B.norm, r2=B.r2, fCorta=B.fCorta, mesTxt=B.mesTxt;
-  var REP=[['aud','Informe de auditoría (PDF)','Varias páginas: conciliación del saldo, estado de ingresos y egresos, detalle con N° de recibo, observaciones y firmas'],['det','Ingresos y egresos detallados','Cada movimiento con su concepto, depto, categoría y N° de recibo'],['ing','Libro de ingresos','Cada ingreso con su concepto, depto, categoría y comprobante'],['egr','Libro de egresos','Cada egreso con su categoría, proyecto y centro de costo'],['mes','Resumen financiero mensual','Saldo inicial, ingresos, egresos y saldo final de cada mes'],['anual','Resumen anual','Saldo al 1 de enero, ingresos, gastos y resultado de cada mes, con el total del año'],['anualc','Anual por categoría, mes a mes','Cada categoría de ingreso y egreso en columnas de enero a diciembre, con el total del año'],['sitf','Situación financiera','Activo (banco, efectivo por depositar, caja chica, por cobrar) menos pasivo (por pagar, garantías, adelantos)'],['cxc','Cuentas por cobrar','Deuda actual de cada departamento con los meses adeudados'],['mora','Mora por bloque','Todos los departamentos por bloque, con colores según los meses de mora'],['cxp','Cuentas por pagar','Facturas y compromisos pendientes de pago'],
+  var REP=[['ges','Informe de gestión','Resumen directo por grupos: personal, servicios básicos, mantenimiento, equipamiento, refacciones, iluminación y administración; luego el detalle de cada sección. Sirve para un mes, un año o toda la gestión'],['aud','Informe de auditoría (PDF)','Varias páginas: conciliación del saldo, estado de ingresos y egresos, detalle con N° de recibo, observaciones y firmas'],['det','Ingresos y egresos detallados','Cada movimiento con su concepto, depto, categoría y N° de recibo'],['ing','Libro de ingresos','Cada ingreso con su concepto, depto, categoría y comprobante'],['egr','Libro de egresos','Cada egreso con su categoría, proyecto y centro de costo'],['mes','Resumen financiero mensual','Saldo inicial, ingresos, egresos y saldo final de cada mes'],['anual','Resumen anual','Saldo al 1 de enero, ingresos, gastos y resultado de cada mes, con el total del año'],['anualc','Anual por categoría, mes a mes','Cada categoría de ingreso y egreso en columnas de enero a diciembre, con el total del año'],['sitf','Situación financiera','Activo (banco, efectivo por depositar, caja chica, por cobrar) menos pasivo (por pagar, garantías, adelantos)'],['cxc','Cuentas por cobrar','Deuda actual de cada departamento con los meses adeudados'],['mora','Mora por bloque','Todos los departamentos por bloque, con colores según los meses de mora'],['cxp','Cuentas por pagar','Facturas y compromisos pendientes de pago'],
     ['icat','Ingresos por categoría','Totales por categoría y subcategoría'],['ecat','Egresos por categoría','Totales por categoría y subcategoría'],['proy','Gastos por proyecto','Egresos de cada proyecto y centro de costo'],
     ['exp','Expensas por departamento','Lo depositado por cada depto en expensas'],['alq','Ingresos por alquileres','Alquileres y alquiler de áreas sociales'],['mul','Ingresos por multas','Multas y sanciones'],
     ['man','Gastos de mantenimiento','Mantenimiento, instalaciones y obras'],['pen','Movimientos pendientes','Lo que falta clasificar o está observado'],['sinc','Movimientos sin comprobante','Ingresos y egresos sin respaldo anotado'],['conc','Conciliación bancaria','Saldo inicial, abonos, cargos y saldo final por extracto']];
@@ -31089,9 +31089,68 @@ button.lkrp-b:hover{border-color:#1E4E86}
     var F=[]; Object.keys(G).sort(function(a,b){ return G[b].t-G[a].t; }).forEach(function(a){ F.push({b:1,v:[a,'',G[a].n,r2(G[a].t),tot?Math.round(G[a].t/tot*1000)/10:0]});
       if(k2) Object.keys(G[a].s).sort(function(x,y){ return G[a].s[y].t-G[a].s[x].t; }).forEach(function(s){ F.push({v:['',s,G[a].s[s].n,r2(G[a].s[s].t),tot?Math.round(G[a].s[s].t/tot*1000)/10:0]}); }); });
     return {cols:[{t:'Categoría',w:28},{t:'Subcategoría',w:30},{t:'Operaciones',w:12,n:2},{t:'Total',w:15,n:1},{t:'%',w:8,n:3}],grupos:[{titulo:'',filas:F,total:r2(tot)}],totalCol:3}; }
+  /* grupos del informe de gestión: por categoría y, si no alcanza, por palabras del concepto */
+  var KW=[['Iluminación',/foco|luminaria|\bled\b|reflector|lampara|lámpara|cable|enchufe|tomacorriente|interruptor|breaker|electric|bombilla|choclito/],
+    ['Refacciones',/arena|cemento|pintura|pintor|piso|ceramica|cerámica|junta|plancha|ladrillo|yeso|estuco|albañil|albanil|refacci|azulejo|porcelanato|fragua|masilla|cañeria|caneria|plomer|sanitari|puerta|chapa|cerradura|vidrio|soldad|carpinter|impermeabiliz|teja|calamina|grifo|inodoro/],
+    ['Equipamiento',/cctv|camara|cámara|dvr|nvr|escritorio|silla|mueble|cuadro|computador|impresora|televisor|\btv\b|monitor|equipo|herramienta|escalera|carretilla|aspiradora|hidrolavadora|podadora|desbrozadora|motoguada/],
+    ['Mantenimiento',/pasto|cesped|césped|planta|fertiliz|abono|jardin|jardín|piscina|cloro|ascensor|elevador|bomba|tanque|flotador|fumig|plaga|extintor|mantenimiento|detergente|lavandina|escoba|trapeador|desinfect|insumo/],
+    ['Personal',/guardia|vigilancia|limpieza|conserje|portero|sueldo|aguinaldo|afp|cnss|planilla|administraci[oó]n (de|del) (condominio|edificio)|honorario/],
+    ['Servicios básicos',/\bcre\b|energia|energía|\bluz\b|saguapac|\bagua\b|internet|tigo|entel|cotas/],
+    ['Administración y otros',/comision|comisión|\bitf\b|impuesto|papeler|oficina|fotocopia|imprenta|talonario|transporte|taxi|flete|combustible|gasolina/]];
+  B.grupoGestion=function(cat,sub,txt){ var c=cat||'', sb=sub||'', t=norm([c,sb,txt].join(' '));
+    if(c==='Personal y servicios') return ['Personal',sb||'Personal'];
+    if(c==='Servicios básicos') return ['Servicios básicos',sb||c];
+    if(c==='Mantenimiento') return ['Mantenimiento',/jardin/i.test(sb)?'Jardines':/piscina/i.test(sb)?'Piscina':/ascensor/i.test(sb)?'Ascensores':/bomba|tanque/i.test(sb)?'Bombas y tanques':/fumig/i.test(sb)?'Fumigación':sb||'Mantenimiento general'];
+    if(c==='Electricidad e iluminación') return ['Iluminación',sb||c];
+    if(c==='Instalaciones y obras') return ['Refacciones',sb||c];
+    if(c==='Materiales y equipos') return /construcci/i.test(sb)?['Refacciones','Materiales de construcción']:/limpieza/i.test(sb)?['Mantenimiento','Artículos de limpieza']:['Equipamiento',sb||c];
+    if(c==='Seguridad') return /extintor|incendio/i.test(sb)?['Mantenimiento','Extintores']:['Equipamiento',sb||'Seguridad y CCTV'];
+    if(c==='Gastos administrativos'||c==='Gastos bancarios'||c==='Transporte') return ['Administración y otros',c];
+    for(var i=0;i<KW.length;i++){ if(KW[i][1].test(t)) return [KW[i][0],c&&c!=='Otros egresos'&&c!=='Caja chica'?(sb||c):'Varios']; }
+    return ['Otros gastos',sb||c||'Sin clasificar']; };
+  /* un egreso en líneas para el informe: la reposición de caja chica se abre en sus gastos */
+  B.explotarCaja=function(m){ var con=m.concepto||(m.sug&&m.estado!=='clasificado'&&m.sug.concepto)||B.titulo(m.glosa||m.desc||''), v=Math.abs(m.imp), cat=m.cat||(m.sug&&m.estado!=='clasificado'&&m.sug.cat)||'', sb=m.sub||(m.cat?'':(m.sug&&m.sug.sub)||'');
+    if(cat==='Devoluciones'&&/garant/i.test(sb+' '+con)) return [{f:m.fecha,c:con,v:v,gar:1}];
+    var CC=B.ccDe(m); if(CC.length){ var it=[]; CC.forEach(function(c){ B.ccItems(c).forEach(function(x){ it.push(x); }); }); var sm=r2(it.reduce(function(a,x){ return a+(parseFloat(x.monto)||0); },0));
+      if(it.length&&sm>0){ var out=it.map(function(x){ var g=B.grupoGestion('','',x.concepto||''); return {f:x.fecha||m.fecha,c:(x.concepto||'Gasto de caja chica')+' (caja chica)',v:r2((parseFloat(x.monto)||0)*v/sm),g:g[0],s:g[1]==='Varios'?'Caja chica':g[1],cc:1}; });
+        return out; } }
+    var g=B.grupoGestion(cat,sb,con+' '+(m.glosa||'')); return [{f:m.fecha,c:con,v:v,g:g[0],s:g[1]}]; };
   B.armar=function(id,o){ o=o||{}; var L=base(), R={titulo:(REP.filter(function(r){ return r[0]===id; })[0]||[0,''])[1],orient:'l'};
     var I=L.filter(function(m){ return m.tipo==='ingreso'&&!B.esInterno(m); }), E=L.filter(function(m){ return m.tipo==='egreso'&&!B.esInterno(m); });
-    if(id==='det'){ var PB={}; try{ (B.pagosBanco(true)||[]).forEach(function(x){ PB[x.p.id]=x.p.recibo_no; }); }catch(e){}
+    if(id==='ges'){ var GR=B.grupoGestion, ex=B.explotarCaja;
+      var EG=[]; E.forEach(function(m){ ex(m).forEach(function(x){ EG.push(x); }); });
+      var esGarM=function(m){ return m.cat==='Garantías'||(m.cat==='Devoluciones'&&/garant/i.test((m.sub||'')+' '+(m.concepto||''))); };
+      var IG=I.filter(function(m){ return !esGarM(m); }), EGs=EG.filter(function(x){ return !x.gar; }), gI=r2(I.filter(esGarM).reduce(function(a,m){ return a+m.imp; },0)), gE=r2(EG.filter(function(x){ return x.gar; }).reduce(function(a,x){ return a+x.v; },0));
+      var ingG=function(m){ var c=m.cat||(m.sug&&m.estado!=='clasificado'&&m.sug.cat)||'', sb=m.sub||'';
+        if(/^expensas/i.test(c)) return /adelant/i.test(sb)?['Expensas','Adelantadas']:/atrasad|antigu/i.test(sb)?['Expensas','Atrasadas (meses anteriores)']:/anterior/i.test(sb)?['Expensas','Del mes anterior']:['Expensas','Del mes'];
+        if(/áreas sociales|alquiler/i.test(c)) return ['Alquileres y áreas sociales',/áreas sociales/i.test(c)?'Áreas sociales':'Alquileres fijos'];
+        if(/tarjet/i.test(sb+' '+(m.concepto||''))) return ['Otros ingresos','Tarjetas de acceso'];
+        if(/cuotas|aportes/i.test(c)) return ['Cuotas extraordinarias',sb||c]; if(/multa/i.test(c)) return ['Otros ingresos','Multas'];
+        return ['Otros ingresos',sb||c||'Sin clasificar']; };
+      var arbol=function(L,fg,fv){ var G={}, ord=[]; L.forEach(function(x){ var g=fg(x), v=fv(x); if(!G[g[0]]){ G[g[0]]={t:0,s:{},so:[],L:[]}; ord.push(g[0]); } var A=G[g[0]]; A.t+=v; A.L.push(x); if(!(g[1] in A.s)){ A.s[g[1]]=0; A.so.push(g[1]); } A.s[g[1]]+=v; }); return {G:G,ord:ord}; };
+      var AI=arbol(IG,ingG,function(m){ return m.imp; }), AE=arbol(EGs,function(x){ return [x.g,x.s]; },function(x){ return x.v; });
+      var ORDE=['Personal','Servicios básicos','Mantenimiento','Equipamiento','Refacciones','Iluminación','Administración y otros','Otros gastos'];
+      AE.ord.sort(function(a,b){ var i=ORDE.indexOf(a), j=ORDE.indexOf(b); return (i<0?99:i)-(j<0?99:j); });
+      var tI=r2(IG.reduce(function(a,m){ return a+m.imp; },0)), tE=r2(EGs.reduce(function(a,x){ return a+x.v; },0)), dR=r2(tI-tE), pc=function(v,t){ return t?Math.round(v/t*1000)/10:0; };
+      R.titulo='Informe de gestión'; R.orient='p'; R.sinTotal=true;
+      R.cols=[{t:'Concepto',w:58},{t:'Bolivianos',w:18,n:1},{t:'%',w:9,n:3}];
+      var res=[{b:1,v:['INGRESOS',null,null]}]; AI.ord.sort(function(a,b){ return AI.G[b].t-AI.G[a].t; }).forEach(function(g){ res.push([g,r2(AI.G[g].t),pc(AI.G[g].t,tI)]); }); res.push({b:1,v:['Total ingresos',tI,tI?100:0]});
+      res.push({b:1,v:['GASTOS',null,null]}); AE.ord.forEach(function(g){ res.push([g,r2(AE.G[g].t),pc(AE.G[g].t,tE)]); }); res.push({b:1,v:['Total gastos',tE,tE?100:0]});
+      res.push({b:1,v:[dR<0?'Déficit de la gestión':'Superávit de la gestión',dR,null]});
+      R.grupos=[{titulo:'Resumen',filas:res}];
+      AE.ord.forEach(function(g){ var A=AE.G[g], F=[]; A.so.sort(function(a,b){ return A.s[b]-A.s[a]; }).forEach(function(sb){ F.push({b:1,v:[sb,r2(A.s[sb]),pc(A.s[sb],A.t)]}); if(g==='Personal') return;
+          A.L.filter(function(x){ return x.s===sb; }).sort(function(a,b){ return a.f<b.f?-1:1; }).forEach(function(x){ F.push(['   '+fCorta(x.f)+'  '+x.c,r2(x.v),null]); }); });
+        F.push({b:1,v:['Total '+g.toLowerCase(),r2(A.t),pc(A.t,tE)]}); R.grupos.push({titulo:'Gastos: '+g,filas:F}); });
+      AI.ord.forEach(function(g){ var A=AI.G[g], F=[]; A.so.sort(function(a,b){ return A.s[b]-A.s[a]; }).forEach(function(sb){ F.push([sb,r2(A.s[sb]),pc(A.s[sb],A.t)]); }); F.push({b:1,v:['Total '+g.toLowerCase(),r2(A.t),pc(A.t,tI)]}); R.grupos.push({titulo:'Ingresos: '+g,filas:F}); });
+      var cu=B.D().cuentas.length>1&&!S.f.cuenta, sd=cu?{ini:null,fin:null}:B.saldos(L);
+      R.resumen=[['Saldo inicial',sd.ini==null?'-':money(sd.ini),'',sd.ini],['Ingresos',money(tI),'b',tI],['Gastos',money(tE),'',tE],[dR<0?'Déficit':'Superávit',(dR<0?'-':'+')+money(Math.abs(dR)),dR<0?'m':'b',dR],['Saldo final',sd.fin==null?'-':money(sd.fin),'',sd.fin]];
+      var NG=[]; if(gI||gE) NG.push('Garantías de áreas sociales (entran y salen de la cuenta, no son ingreso ni gasto): recibidas '+money(gI)+', devueltas '+money(gE)+'.');
+      var cc=EG.filter(function(x){ return x.cc; }).length; if(cc) NG.push('Las reposiciones de caja chica se reparten en sus gastos ('+cc+' gastos de caja chica en sus grupos).');
+      var sc=L.filter(function(m){ return !B.esInterno(m)&&!m.cat; }).length; if(sc) NG.push(sc+' movimiento(s) todavía sin clasificar: se agrupan por su sugerencia o su glosa.');
+      if(sd.ini!=null&&sd.fin!=null){ var dif=r2(sd.ini+tI+gI-tE-gE-sd.fin+r2(L.filter(B.esInterno).reduce(function(a,m){ return a+m.imp; },0))); NG.push(Math.abs(dif)<0.01?'Cuadra: saldo inicial + ingresos − gastos (y garantías) = saldo final.':'Diferencia con el saldo final: '+money(dif)+'.'); }
+      if(cu) NG.push('Hay varias cuentas: elija una cuenta para ver los saldos.');
+      R.nota=NG; R.subA=B.edificio()+' · '+B.textoPeriodo(); }
+    else if(id==='det'){ var PB={}; try{ (B.pagosBanco(true)||[]).forEach(function(x){ PB[x.p.id]=x.p.recibo_no; }); }catch(e){}
       var recDe=function(m){ var r=String(m.pagoId||'').split(',').filter(Boolean).map(function(i){ return PB[i]; }).filter(Boolean); return r.length?r.join(', '):(m.comprobante||''); };
       var pc=m=>m.estado!=='clasificado'&&m.sug;
       var fila=function(m){ var con=m.concepto||(pc(m)&&m.sug.concepto?m.sug.concepto+' (por confirmar)':'')||[m.desc,m.glosa].filter(Boolean).join(' · '), dd=m.deptos&&m.deptos.length?m.deptos:(pc(m)&&m.sug.deptos)||[];
@@ -31835,7 +31894,7 @@ button.lkrp-b:hover{border-color:#1E4E86}
 </script>
 <script>
 /* versión publicada: si hay una más nueva, se descarga y se recarga sola (nadie ve versiones viejas) */
-(function(){ var B='20261228183939'; window.LUKA_BUILD=B;
+(function(){ var B='20261229104123'; window.LUKA_BUILD=B;
   function revisar(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(v){ v=(v||'').trim();
     if(!v||v===B) return; var k='luka.recargado.'+v; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1'); }catch(e){}
     fetch(location.pathname,{cache:'reload'}).then(function(){ location.reload(); }); }).catch(function(){}); }
